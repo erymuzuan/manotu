@@ -247,3 +247,6 @@ and must not claim the entire app or dependency stack is “100% open source” 
   update monitoring immediately on rejection and retarget it only after confirmed replacement submission.
 
 - Android Auto voice guidance must use navigation/speech audio attributes and transient-may-duck audio focus, releasing focus after speech/stop/error. Verify audible turn and arrival prompts on the exact signed build; a moving map or initialized TTS engine is not proof of audible guidance.
+- Run a real Assistant “Navigate to” request for a Malaysian place through the head unit. Assistant can
+  append a full postal address to the place name. Verify the search results, route preview and Go action
+  using the address returned by Assistant. Include a supported Malaysian test destination in Play review instructions.

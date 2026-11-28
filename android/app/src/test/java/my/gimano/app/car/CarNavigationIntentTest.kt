@@ -14,6 +14,12 @@ class CarNavigationIntentTest {
     @Test fun queryWinsOverSearchBiasCoordinates() {
         assertEquals("coffee", parse("geo:3.1,101.7?q=coffee&mode=d")!!.query)
     }
+    @Test fun assistantPlaceWithAddressRetriesTheNameOnlyAfterTheFullQuery() {
+        val query = parse("geo:0,0?q=Suria+KLCC%2C+Lot+No.+241%2C+Kuala+Lumpur")!!.query!!
+        assertEquals(listOf("Suria KLCC, Lot No. 241, Kuala Lumpur", "Suria KLCC"), CarNavigationIntent.searchQueries(query))
+        assertEquals(listOf("Suria KLCC"), CarNavigationIntent.searchQueries("Suria KLCC, " + "Kuala Lumpur ".repeat(10)))
+        assertEquals(listOf("Suria KLCC"), CarNavigationIntent.searchQueries("Suria KLCC"))
+    }
     @Test fun coordinateOnlyDestination() {
         val target = parse("geo:3.139,101.6869")!!
         assertNull(target.query)

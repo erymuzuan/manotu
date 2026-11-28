@@ -8,6 +8,14 @@ data class CarNavigationTarget(val query: String? = null, val lat: Double? = nul
 
 object CarNavigationIntent {
     const val ACTION = "androidx.car.app.action.NAVIGATE"
+    private const val SEARCH_QUERY_LIMIT = 100
+
+    /** Assistant can append a full postal address to the place name. Try the name if that address doesn't match. */
+    fun searchQueries(query: String): List<String> {
+        val placeName = query.substringBefore(',').trim()
+        return listOf(query, placeName).distinct().filter { it.isNotBlank() && it.length <= SEARCH_QUERY_LIMIT }
+    }
+
     fun parse(action: String?, raw: String?): CarNavigationTarget? = runCatching {
         if (action != ACTION || raw == null || raw.length > 4096) return null
         val uri = URI(raw)

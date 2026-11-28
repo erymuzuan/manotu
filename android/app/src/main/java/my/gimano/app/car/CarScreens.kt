@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import my.gimano.app.R
 import my.gimano.app.core.car.CarManeuvers
+import my.gimano.app.core.car.CarNavigationIntent
 import my.gimano.app.core.car.CarRules
 import my.gimano.app.core.format.Formatters
 import my.gimano.app.core.geo.GeoMath
@@ -119,7 +120,12 @@ class CarSearchScreen(private val s: ManotuCarSession, private val initialQuery:
             if (!now) delay(400)
             loading = true; invalidate()
             val here = s.myLocation.value?.point
-            results = try { s.c.repo.search(q, here?.lat, here?.lng, CarRules.MAX_ROWS_DRIVING) }
+            val queries = if (initialQuery.isNotBlank()) CarNavigationIntent.searchQueries(q) else listOf(q)
+            results = try {
+                queries.firstNotNullOfOrNull { query ->
+                    s.c.repo.search(query, here?.lat, here?.lng, CarRules.MAX_ROWS_DRIVING).takeIf { it.isNotEmpty() }
+                }.orEmpty()
+            }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) { emptyList() }
             loading = false; invalidate()
