@@ -5,6 +5,7 @@ import my.gimano.app.core.geo.GeoPoint
 import my.gimano.app.core.geo.Polyline
 import my.gimano.app.core.nav.LocationBatcher
 import my.gimano.app.core.nav.NavigationTracker
+import my.gimano.app.core.nav.RouteGeometry
 import my.gimano.app.core.nav.VoicePromptPlanner
 import my.gimano.app.data.model.Leg
 import my.gimano.app.data.model.LocationPoint
@@ -46,6 +47,14 @@ class NavigationTrackerTest {
         val p = t.update(GeoMath.offset(onRoute, 90.0, 80.0))!!
         assertEquals(80.0, p.distanceFromRouteM, 2.0)
         assertEquals(500.0, p.distanceAlongM, 5.0)
+    }
+
+    @Test fun switchingRoutesDoesNotOfferTheSameRemainingRoad() {
+        val current = RouteGeometry(pts)
+        val sameRoad = RouteGeometry(pts.drop(5))
+        val detour = RouteGeometry(listOf(pts[5], GeoMath.offset(pts[5], 90.0, 300.0), end))
+        assertTrue(current.followsRemainingRoute(sameRoad))
+        assertFalse(current.followsRemainingRoute(detour))
     }
 
     @Test fun afterTheTurnNextIsArrival() {

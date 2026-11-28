@@ -42,6 +42,14 @@ class ManeuverFormatterTest {
         assertEquals(null, ManeuverFormatter.road(m("left", " ", null)))
     }
 
+    @Test fun rampBannerActionsKeepTheDirectionInTheHeadline() {
+        assertEquals("Take the left ramp", ManeuverFormatter.rampBannerAction("ramp_left", Lang.EN))
+        assertEquals("Take the right ramp", ManeuverFormatter.rampBannerAction("ramp_right", Lang.EN))
+        assertEquals("Ambil susur kiri", ManeuverFormatter.rampBannerAction("ramp_left", Lang.MS))
+        assertEquals("Ambil susur kanan", ManeuverFormatter.rampBannerAction("ramp_right", Lang.MS))
+        assertEquals(null, ManeuverFormatter.rampBannerAction("exit_left", Lang.EN))
+    }
+
     @Test fun unknownTypeFallsBackToServerInstruction() {
         assertEquals("Do the thing", ManeuverFormatter.instruction(m("teleport", instr = "Do the thing"), Lang.EN))
     }
@@ -57,6 +65,8 @@ class ManeuverFormatterTest {
     @Test fun iconMapping() {
         assertEquals(ManeuverIcon.LEFT, ManeuverFormatter.icon("left"))
         assertEquals(ManeuverIcon.ROUNDABOUT, ManeuverFormatter.icon("roundabout_exit"))
+        assertEquals(ManeuverIcon.RAMP_LEFT, ManeuverFormatter.icon("ramp_left"))
+        assertEquals(ManeuverIcon.RAMP_RIGHT, ManeuverFormatter.icon("ramp_right"))
         assertEquals(ManeuverIcon.RAMP_RIGHT, ManeuverFormatter.icon("exit_right"))
         assertEquals(ManeuverIcon.FORK_LEFT, ManeuverFormatter.icon("keep_left"))
         assertEquals(ManeuverIcon.STRAIGHT, ManeuverFormatter.icon("something_new"))

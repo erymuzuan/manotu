@@ -245,12 +245,18 @@ struct TurnBanner: View {
                             .monospacedDigit()
                             .foregroundStyle(Color.navBannerOn)
                             .accessibilityIdentifier("maneuverDistance")
+                        let rampAction = ManeuverFormatter.rampBannerAction(for: m.type)
+                        let road = ManeuverFormatter.roadName(m)
                         Text(nav.stopName(forManeuverAt: nav.progress?.upcomingIndex).map { String(localized: "Arrive at \($0)") }
-                             ?? ManeuverFormatter.roadName(m) ?? ManeuverFormatter.instruction(for: m, mode: nav.vehicle))
+                             ?? rampAction ?? road ?? ManeuverFormatter.instruction(for: m, mode: nav.vehicle))
                             .font(Tokens.Font.nunito(20, .bold))
                             .foregroundStyle(Color.navBannerOn.opacity(0.9))
                             .lineLimit(2)
                             .minimumScaleFactor(0.8)
+                        if rampAction != nil, let road {
+                            Text(road).font(Tokens.Font.caption)
+                                .foregroundStyle(Color.navBannerOn.opacity(0.7)).lineLimit(1)
+                        }
                     }
                 }
                 Spacer(minLength: 0)
@@ -259,7 +265,12 @@ struct TurnBanner: View {
             .padding(.vertical, 14)
             .background(Color.navBanner, in: RoundedRectangle(cornerRadius: Tokens.Radius.lg, style: .continuous))
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(Text(nav.upcoming.map { "\(ManeuverFormatter.distance(nav.distanceToUpcoming)), \(ManeuverFormatter.instruction(for: $0))" } ?? ""))
+            .accessibilityLabel(Text(nav.upcoming.map { maneuver in
+                let instruction = ManeuverFormatter.rampBannerAction(for: maneuver.type)
+                    .map { action in [action, ManeuverFormatter.roadName(maneuver)].compactMap { $0 }.joined(separator: ", ") }
+                    ?? ManeuverFormatter.instruction(for: maneuver, mode: nav.vehicle)
+                return "\(ManeuverFormatter.distance(nav.distanceToUpcoming)), \(instruction)"
+            } ?? ""))
 
             if let then = nav.then, !nav.isRerouting {
                 HStack(spacing: 8) {
@@ -316,6 +327,7 @@ struct BottomBar: View {
                         .background(Color.brandMist, in: Circle())
                 }
                 .accessibilityLabel(Text("Alternative routes"))
+                .disabled(nav.isRerouting || nav.arrived)
             }
             .foregroundStyle(Color.textPrimary)
             .padding(.horizontal, Tokens.Space.gutter)
@@ -674,47 +686,102 @@ struct ArrivedCard: View {
 
 /// Alternate routes while driving.
 struct DriveAlternativesSheet: View {
+    private struct Comparison {
+        var routeID: String
+        var origin: LatLng
+        var stops: [TripStop]
+        var currentS: Double
+        var routes: [Route]
+    }
+
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let nav: NavigationSession
-    @State private var routes: [Route] = []
+    @State private var comparison: Comparison?
     @State private var loading = true
+    @State private var refresh = 0
     private var remainingStops: [TripStop] { Array(nav.stops.dropFirst(nav.stopTracker.nextStopIndex)) }
 
     var body: some View {
         NavigationStack {
             List {
-                if loading { ProgressView() }
-                ForEach(routes) { r in
-                    Button {
-                        nav.setRoute(r, stops: remainingStops)
-                        dismiss()
-                    } label: {
-                        HStack {
+                let current = ETAFormatter.duration(comparison?.currentS ?? nav.remainingS)
+                Text("Current route · about \(current)").font(Tokens.Font.bodyBold)
+                if loading {
+                    ProgressView()
+                } else if let comparison {
+                    if comparison.routes.isEmpty { Text("No other route found") }
+                    ForEach(comparison.routes) { route in
+                        Button { choose(route, from: comparison) } label: {
+                            let difference = comparison.currentS - route.effectiveDurationS
                             VStack(alignment: .leading) {
-                                Text(r.summary).font(Tokens.Font.bodyBold).lineLimit(1)
-                                Text(LocalizedStringKey(r.trafficDescription ?? "")).font(Tokens.Font.caption).foregroundStyle(Color.textMuted)
-                            }
-                            Spacer()
-                            VStack(alignment: .trailing) {
-                                Text(ETAFormatter.duration(r.effectiveDurationS)).font(Tokens.Font.bodyBold)
-                                Text(ManeuverFormatter.distance(r.distanceM)).font(Tokens.Font.caption).foregroundStyle(Color.textMuted)
+                                Text(route.summary.isEmpty ? String(localized: "Alternate route") : route.summary)
+                                    .font(Tokens.Font.bodyBold).lineLimit(2)
+                                HStack {
+                                    Text(ETAFormatter.duration(route.effectiveDurationS))
+                                    Text("·")
+                                    if difference >= 60 {
+                                        Text("About \(ETAFormatter.duration(difference)) faster")
+                                    } else if difference <= -60 {
+                                        Text("About \(ETAFormatter.duration(-difference)) slower")
+                                    } else {
+                                        Text("About the same time")
+                                    }
+                                }
+                                .font(Tokens.Font.caption).foregroundStyle(Color.textMuted)
                             }
                         }
-                        .foregroundStyle(Color.textPrimary)
+                        .disabled(nav.isRerouting || nav.arrived)
                     }
+                } else {
+                    Text("Routes unavailable. Check GPS and try again.")
+                    Button("Retry") { refresh += 1 }
                 }
             }
             .navigationTitle("Alternative routes")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Stay on route") { dismiss() }
+                }
+            }
         }
-        .task {
-            let req = RouteRequest(origin: RouteEndpoint(lat: model.position.lat, lng: model.position.lng),
-                                   destination: RouteEndpoint(lat: nav.destination.location.lat, lng: nav.destination.location.lng, placeId: nav.destination.placeId),
-                                   waypoints: remainingStops.map(\.endpoint), vehicle: nav.vehicle, avoid: nav.avoid, alternatives: 2)
-            routes = (try? await model.repo.routes(req)) ?? []
-            loading = false
+        .task(id: refresh) { await load() }
+    }
+
+    private func load() async {
+        loading = true
+        comparison = nil
+        defer { if !Task.isCancelled { loading = false } }
+        guard let fix = nav.fix, Date().timeIntervalSince(fix.timestamp) <= 15,
+              !nav.isStopped, !nav.arrived, !nav.isRerouting, nav.arrivedAtStop == nil else { return }
+        let origin = fix.coordinate
+        let routeID = nav.route.id
+        let stops = remainingStops
+        let currentS = nav.remainingS
+        let destination = nav.destination
+        let request = RouteRequest(origin: RouteEndpoint(lat: origin.lat, lng: origin.lng),
+                                   destination: RouteEndpoint(lat: destination.location.lat, lng: destination.location.lng, placeId: destination.placeId),
+                                   waypoints: stops.map(\.endpoint), vehicle: nav.vehicle, avoid: nav.avoid,
+                                   alternatives: stops.isEmpty ? 2 : 0, ignoreIssues: nav.ignoredIssues)
+        guard let routes = try? await model.repo.routes(request), !Task.isCancelled,
+              nav.route.id == routeID, remainingStops == stops else { return }
+        comparison = Comparison(routeID: routeID, origin: origin, stops: stops, currentS: currentS,
+                                routes: routes.filter { $0.hidden == nil && !nav.followsRemainingRoute($0) }
+                                    .sorted { $0.effectiveDurationS < $1.effectiveDurationS })
+    }
+
+    private func choose(_ route: Route, from comparison: Comparison) {
+        guard model.navigation === nav, !nav.isStopped, !nav.arrived, !nav.isRerouting, nav.arrivedAtStop == nil,
+              nav.route.id == comparison.routeID, remainingStops == comparison.stops,
+              let fix = nav.fix, Date().timeIntervalSince(fix.timestamp) <= 15,
+              Geo.distance(fix.coordinate, comparison.origin) <= 200 else {
+            refresh += 1
+            return
         }
+        nav.setRoute(route, stops: comparison.stops)
+        model.recenter()
+        dismiss()
     }
 }
 

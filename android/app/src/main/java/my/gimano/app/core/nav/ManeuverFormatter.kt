@@ -39,6 +39,13 @@ object ManeuverFormatter {
         else -> ManeuverIcon.STRAIGHT
     }
 
+    /** Short ramp headline for the drive banner, with the destination on its own line. */
+    fun rampBannerAction(type: String, lang: Lang): String? = when (type) {
+        "ramp_left" -> if (lang == Lang.EN) "Take the left ramp" else "Ambil susur kiri"
+        "ramp_right" -> if (lang == Lang.EN) "Take the right ramp" else "Ambil susur kanan"
+        else -> null
+    }
+
     /** Bare action phrase, e.g. "Turn left" / "Belok kiri". */
     fun action(type: String, lang: Lang, exitNumber: String? = null): String? {
         val en = lang == Lang.EN

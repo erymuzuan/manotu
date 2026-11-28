@@ -1,6 +1,76 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "About %@ faster" : {
+      "localizations" : {
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kira-kira %@ lebih cepat"
+          }
+        }
+      }
+    },
+    "About %@ slower" : {
+      "localizations" : {
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kira-kira %@ lebih lambat"
+          }
+        }
+      }
+    },
+    "About the same time" : {
+      "localizations" : {
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masa hampir sama"
+          }
+        }
+      }
+    },
+    "Alternate route" : {
+      "localizations" : {
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laluan alternatif"
+          }
+        }
+      }
+    },
+    "Current route · about %@" : {
+      "localizations" : {
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laluan semasa · kira-kira %@"
+          }
+        }
+      }
+    },
+    "No other route found" : {
+      "localizations" : {
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiada laluan lain ditemui"
+          }
+        }
+      }
+    },
+    "Routes unavailable. Check GPS and try again." : {
+      "localizations" : {
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laluan tidak tersedia. Semak GPS dan cuba lagi."
+          }
+        }
+      }
+    },
     "Search this area" : {
       "localizations" : {
         "ms" : {
@@ -967,6 +1037,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tempat yang sangat serupa sudah ada di peta di sini. Ia tidak diterbitkan, dan tiada orang lain yang melihatnya."
+          }
+        }
+      }
+    },
+    "Stay on route" : {
+      "localizations" : {
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kekal di laluan"
+          }
+        }
+      }
+    },
+    "Take the left ramp" : {
+      "localizations" : {
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambil susur kiri"
+          }
+        }
+      }
+    },
+    "Take the right ramp" : {
+      "localizations" : {
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambil susur kanan"
           }
         }
       }

@@ -4,8 +4,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -32,6 +34,7 @@ import my.gimano.app.data.model.Maneuver
 import my.gimano.app.data.settings.AppSettings
 import my.gimano.app.data.settings.SoundMode
 import my.gimano.app.nav.NavState
+import my.gimano.app.nav.RouteComparison
 import my.gimano.app.ui.MainViewModel
 import my.gimano.app.ui.UiState
 import my.gimano.app.ui.common.*
@@ -61,6 +64,10 @@ fun NavigationOverlay(nav: NavState, ui: UiState, settings: AppSettings, vm: Mai
     }
 
     val fan = remember { my.gimano.app.ui.report.QuickFanState() }
+    var showAlternatives by remember(nav.tripId) { mutableStateOf(false) }
+    if (showAlternatives && !nav.arrived) {
+        DriveAlternativesDialog(nav, vm, onClose = { showAlternatives = false })
+    }
     Box(Modifier.fillMaxSize()) {
         // ---- Top: turn banner + "then" strip --------------------------------------------
         Column(Modifier.align(Alignment.TopStart).fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = 10.dp, vertical = 6.dp)) {
@@ -166,7 +173,7 @@ fun NavigationOverlay(nav: NavState, ui: UiState, settings: AppSettings, vm: Mai
             when {
                 nav.arrived -> ArrivedCard(nav, vm)
                 nav.arrivedAtStop != null -> StopArrivedCard(nav.arrivedAtStop.name, vm)
-                else -> EtaBar(nav, ui, settings, vm, now)
+                else -> EtaBar(nav, ui, settings, vm, now, onAlternatives = { showAlternatives = true })
             }
         }
     }
@@ -253,18 +260,23 @@ private fun TurnBanner(nav: NavState) {
         Column(Modifier.weight(1f)) {
             Text(Formatters.navDistance(p.distanceToNextM), color = c.navBannerOn, style = GimanoType.navDistance, lineHeight = 42.sp)
             val road = ManeuverFormatter.road(m)
+            val rampAction = ManeuverFormatter.rampBannerAction(m.type, lang)
+            val instruction = ManeuverFormatter.instruction(m, lang, nav.mode.wire)
             Text(
-                road ?: ManeuverFormatter.instruction(m, lang, nav.mode.wire),
+                rampAction ?: road ?: instruction,
                 color = c.navBannerOn.copy(alpha = 0.92f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                maxLines = if (rampAction != null) 2 else 1, overflow = TextOverflow.Ellipsis,
             )
-            if (road != null) Text(ManeuverFormatter.instruction(m, lang, nav.mode.wire), color = c.navBannerOn.copy(alpha = 0.65f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (road != null) Text(
+                if (rampAction != null) road else instruction,
+                color = c.navBannerOn.copy(alpha = 0.65f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
 
 @Composable
-private fun EtaBar(nav: NavState, ui: UiState, settings: AppSettings, vm: MainViewModel, now: Instant) {
+private fun EtaBar(nav: NavState, ui: UiState, settings: AppSettings, vm: MainViewModel, now: Instant, onAlternatives: () -> Unit) {
     val c = Gimano.colors
     val lang = currentLang()
     val p = nav.progress
@@ -282,7 +294,9 @@ private fun EtaBar(nav: NavState, ui: UiState, settings: AppSettings, vm: MainVi
                         Text(it, fontSize = 13.sp, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                IconButton(onClick = vm::overview, Modifier.size(52.dp)) { Icon(Icons.Filled.AltRoute, stringResource(R.string.overview), tint = c.text, modifier = Modifier.size(28.dp)) }
+                IconButton(onClick = onAlternatives, Modifier.size(52.dp), enabled = !nav.rerouting && !nav.arrived) {
+                    Icon(Icons.Filled.AltRoute, stringResource(R.string.drive_alternatives), tint = c.text, modifier = Modifier.size(28.dp))
+                }
             }
             AnimatedVisibility(ui.navExpanded) {
                 Column(Modifier.padding(horizontal = 16.dp)) {
@@ -298,6 +312,7 @@ private fun EtaBar(nav: NavState, ui: UiState, settings: AppSettings, vm: MainVi
                     }
                     Spacer(Modifier.height(8.dp))
                     ExpandedRow(Icons.Filled.AddLocationAlt, stringResource(R.string.add_stop), vm::addStop)
+                    ExpandedRow(Icons.Filled.Map, stringResource(R.string.overview), vm::overview)
                     ExpandedRow(Icons.Filled.Schedule, stringResource(R.string.best_time), vm::openBestTimeFromNav)
                     // Share my drive carries the destination name: not for event stops.
                     if (nav.destination?.eventStop != true && nav.stops.none { it.eventStop }) ExpandedRow(Icons.Filled.Share, stringResource(R.string.share_drive), vm::shareDrive)
@@ -398,6 +413,64 @@ fun TollBannerCard(b: my.gimano.app.core.nav.TollBanner, modifier: Modifier = Mo
             }
         }
     }
+}
+
+@Composable
+private fun DriveAlternativesDialog(nav: NavState, vm: MainViewModel, onClose: () -> Unit) {
+    val lang = currentLang()
+    var comparison by remember { mutableStateOf<RouteComparison?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var refresh by remember { mutableIntStateOf(0) }
+    LaunchedEffect(nav.route?.id, nav.stops, refresh) {
+        loading = true
+        comparison = null
+        comparison = vm.compareDriveRoutes()
+        loading = false
+    }
+    val result = comparison
+    val currentS = result?.let { it.original.progress?.remainingS ?: it.original.route?.effectiveDurationS }
+        ?: nav.progress?.remainingS ?: nav.route?.effectiveDurationS ?: 0.0
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.drive_alternatives)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.drive_current_eta, Formatters.duration(currentS, lang)))
+                when {
+                    loading -> CircularProgressIndicator(Modifier.size(24.dp))
+                    result == null -> {
+                        Text(stringResource(R.string.drive_alternatives_unavailable))
+                        TextButton(onClick = { refresh++ }) { Text(stringResource(R.string.retry)) }
+                    }
+                    result.routes.isEmpty() -> Text(stringResource(R.string.drive_no_alternatives))
+                    else -> result.routes.forEach { route ->
+                        val seconds = route.effectiveDurationS
+                        val time = Formatters.duration(seconds, lang)
+                        val difference = currentS - seconds
+                        val comparisonText = when {
+                            difference >= 60 -> stringResource(R.string.drive_faster, Formatters.duration(difference, lang))
+                            difference <= -60 -> stringResource(R.string.drive_slower, Formatters.duration(-difference, lang))
+                            else -> stringResource(R.string.drive_similar_time)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                if (vm.chooseDriveAlternate(result, route)) onClose()
+                                else { comparison = null; refresh++ }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !nav.rerouting,
+                        ) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(route.summary.ifBlank { stringResource(R.string.drive_alternate) }, fontWeight = FontWeight.SemiBold)
+                                Text("$time · $comparisonText")
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { Button(onClick = onClose) { Text(stringResource(R.string.drive_stay_on_route)) } },
+    )
 }
 
 /** "Sesak 4.8 km di hadapan · 1.2 km panjang · +6 min" while the Tinjau camera is out. */

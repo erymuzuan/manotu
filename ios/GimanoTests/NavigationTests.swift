@@ -51,6 +51,24 @@ private func makeRoute() -> Route {
 
 @Suite("Route tracking")
 struct RouteTrackerTests {
+    @Test("Alternate routes exclude the current road with its travelled prefix removed")
+    func sameRemainingRoad() {
+        let tracker = RouteTracker(route: makeRoute())
+        let points = tracker.geometry.points
+        let remaining = Array(points.dropFirst(3))
+        let detour = [remaining[0], Geo.offset(remaining[0], northM: 200, eastM: 0), remaining.last!]
+        #expect(tracker.followsRemainingRoute(RouteGeometry(points: remaining)))
+        #expect(!tracker.followsRemainingRoute(RouteGeometry(points: detour)))
+    }
+
+    @Test("Ramp banners show the direction before the destination")
+    func rampBannerDirections() {
+        #expect(ManeuverFormatter.rampBannerAction(for: .rampLeft) != ManeuverFormatter.rampBannerAction(for: .rampRight))
+        #expect(ManeuverFormatter.symbol(for: .rampLeft) == "arrow.up.left")
+        #expect(ManeuverFormatter.symbol(for: .rampRight) == "arrow.up.right")
+        #expect(ManeuverFormatter.rampBannerAction(for: .straight) == nil)
+    }
+
     @Test("Progress along the route: upcoming maneuver, remaining distance and time")
     func progress() throws {
         var t = RouteTracker(route: makeRoute())

@@ -1,5 +1,49 @@
 import XCTest
 
+final class DriveRouteChoicesUITests: XCTestCase {
+    func testStayOnRouteKeepsGuidanceRunning() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-GimanoDataMode", "demo", "-GimanoDemoScene", "nav",
+            "-GimanoSkipOnboarding", "YES", "-GimanoNoAutoStart", "YES",
+            "-debug.simulationSpeedup", "1", "-AppleLanguages", "(en)", "-AppleLocale", "en_MY",
+        ]
+        app.launch()
+        let alternatives = app.buttons["Alternative routes"]
+        XCTAssertTrue(alternatives.waitForExistence(timeout: 30))
+        alternatives.tap()
+        let stay = app.buttons["Stay on route"]
+        XCTAssertTrue(stay.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Current route")).firstMatch.exists)
+        stay.tap()
+        XCTAssertTrue(alternatives.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["navDebug"].label.contains("reroutes=0"))
+    }
+
+    func testChoosingAnAlternateChangesTheActiveRoute() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-GimanoDataMode", "demo", "-GimanoSkipOnboarding", "YES", "-GimanoNoAutoStart", "YES",
+            "-GimanoDriveTo", "Batu Caves|3.237105,101.684329|demo:batucaves",
+            "-debug.simulationSpeedup", "1", "-AppleLanguages", "(en)", "-AppleLocale", "en_MY",
+        ]
+        app.launch()
+        let alternatives = app.buttons["Alternative routes"]
+        XCTAssertTrue(alternatives.waitForExistence(timeout: 35))
+        alternatives.tap()
+        let choice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Via ")).firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 12))
+        let summary = try XCTUnwrap(["Via Jalan Kuching and Jalan Ipoh", "Via Lebuhraya DUKE and E33"]
+            .first { choice.label.hasPrefix($0) })
+        choice.tap()
+        XCTAssertTrue(alternatives.waitForExistence(timeout: 10))
+        let eta = app.buttons["etaClock"].exists ? app.buttons["etaClock"] : app.staticTexts["etaClock"]
+        eta.tap()
+        XCTAssertTrue(app.staticTexts[summary].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["navDebug"].label.contains("reroutes=0"))
+    }
+}
+
 /// End-to-end scenarios (round 2) against the live backend (auto mode: demo fallback if unreachable).
 /// Run on the iPhone: `xcodebuild test -scheme Gimano -destination id=<udid> -only-testing:GimanoUITests`.
 /// Every step attaches a screenshot (exported from the .xcresult for the report).

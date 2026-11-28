@@ -48,6 +48,15 @@
     <string name="stop">Henti</string>
     <string name="continue_drive">Teruskan</string>
     <string name="overview">Gambaran laluan</string>
+    <string name="drive_alternatives">Laluan alternatif</string>
+    <string name="drive_alternate">Laluan alternatif</string>
+    <string name="drive_current_eta">Laluan semasa · kira-kira %1$s</string>
+    <string name="drive_faster">Kira-kira %1$s lebih cepat</string>
+    <string name="drive_slower">Kira-kira %1$s lebih lambat</string>
+    <string name="drive_similar_time">Masa hampir sama</string>
+    <string name="drive_no_alternatives">Tiada laluan lain ditemui</string>
+    <string name="drive_alternatives_unavailable">Laluan tidak tersedia. Semak GPS dan cuba lagi.</string>
+    <string name="drive_stay_on_route">Kekal di laluan</string>
     <string name="rerouting">Mengira semula…</string>
     <string name="arrived">Anda sudah tiba</string>
     <string name="wrong_entrance">Pintu masuk salah?</string>

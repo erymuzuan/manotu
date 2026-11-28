@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -146,7 +147,38 @@ object GIcons {
         else -> Icons.Filled.Place
     }
 
-    /** Turn arrows are not part of the Gimano set; Material Symbols are used for these. */
+    private val rampLeft = rampArrow(left = true)
+    private val rampRight = rampArrow(left = false)
+
+    /** The arrowhead marks the ramp to take. The thin line shows the through road. */
+    private fun rampArrow(left: Boolean): ImageVector {
+        fun x(offset: Float) = 12f + (if (left) -offset else offset)
+        return ImageVector.Builder(
+            name = if (left) "RampLeft" else "RampRight",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.5f, strokeLineCap = StrokeCap.Round) {
+                moveTo(12f, 15f)
+                lineTo(12f, 4f)
+            }
+            path(
+                stroke = SolidColor(Color.Black), strokeLineWidth = 2.75f,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(12f, 21f)
+                lineTo(12f, 15f)
+                quadTo(12f, 13f, x(2f), 11f)
+                lineTo(x(9f), 4f)
+                moveTo(x(9f), 10f)
+                lineTo(x(9f), 4f)
+                lineTo(x(3f), 4f)
+            }
+        }.build()
+    }
+
     fun maneuver(icon: ManeuverIcon): ImageVector = when (icon) {
         ManeuverIcon.DEPART -> Icons.Filled.Navigation
         ManeuverIcon.ARRIVE -> Icons.Filled.SportsScore
@@ -161,8 +193,8 @@ object GIcons {
         ManeuverIcon.UTURN_RIGHT -> Icons.Filled.UTurnRight
         ManeuverIcon.ROUNDABOUT -> Icons.Filled.RoundaboutLeft
         ManeuverIcon.MERGE -> Icons.Filled.Merge
-        ManeuverIcon.RAMP_LEFT -> Icons.Filled.RampLeft
-        ManeuverIcon.RAMP_RIGHT -> Icons.Filled.RampRight
+        ManeuverIcon.RAMP_LEFT -> rampLeft
+        ManeuverIcon.RAMP_RIGHT -> rampRight
         ManeuverIcon.FORK_LEFT -> Icons.Filled.ForkLeft
         ManeuverIcon.FORK_RIGHT -> Icons.Filled.ForkRight
         ManeuverIcon.FERRY -> Icons.Filled.DirectionsBoat

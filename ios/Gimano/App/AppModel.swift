@@ -1333,7 +1333,7 @@ final class AppModel {
         if let at = UserDefaults.standard.string(forKey: "GimanoFakeJam"), let m = Double(at) { route = route.withDebugJam(atM: m) }
         #endif
         let session = NavigationSession(destination: planner.destination, route: route, stops: planner.stops, vehicle: planner.vehicle,
-                                        avoid: planner.avoid, repo: repo, voice: voice)
+                                        avoid: planner.avoid, ignoredIssues: planner.ignoredIssues.sorted(), repo: repo, voice: voice)
         session.setLiveAlerts(live.alerts.values.filter { !ownReportIds.contains($0.id) })
         Task {
             await loadTripIssues(for: route)

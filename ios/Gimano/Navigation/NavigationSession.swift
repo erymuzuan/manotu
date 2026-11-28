@@ -33,6 +33,7 @@ final class NavigationSession {
     private(set) var arrivedAtStop: String?
     var vehicle: Vehicle
     var avoid: AvoidOptions
+    let ignoredIssues: [String]
 
     @ObservationIgnored private var tracker: RouteTracker
     @ObservationIgnored private var offRoute = OffRouteDetector()
@@ -63,13 +64,14 @@ final class NavigationSession {
     /// Called when the active route geometry changes (reroute, add stop, alternative picked).
     @ObservationIgnored var onRouteChanged: ((Route) -> Void)?
 
-    init(destination: Destination, route: Route, stops: [TripStop] = [], vehicle: Vehicle, avoid: AvoidOptions,
+    init(destination: Destination, route: Route, stops: [TripStop] = [], vehicle: Vehicle, avoid: AvoidOptions, ignoredIssues: [String] = [],
          repo: any GimanoRepository, voice: VoiceGuide) {
         self.destination = destination
         self.route = route
         self.stops = stops
         self.vehicle = vehicle
         self.avoid = avoid
+        self.ignoredIssues = ignoredIssues
         self.repo = repo
         self.voice = voice
         let tracker = RouteTracker(route: route)
@@ -131,6 +133,10 @@ final class NavigationSession {
 
     var geometry: RouteGeometry { tracker.geometry }
     var maneuvers: [Maneuver] { tracker.maneuvers }
+
+    func followsRemainingRoute(_ candidate: Route) -> Bool {
+        candidate.polyline == route.polyline || tracker.followsRemainingRoute(RouteGeometry(route: candidate))
+    }
 
     var upcoming: Maneuver? { progress?.upcomingIndex.map { tracker.maneuvers[$0] } ?? tracker.maneuvers.dropFirst().first }
     var then: Maneuver? { progress?.thenIndex.map { tracker.maneuvers[$0] } }

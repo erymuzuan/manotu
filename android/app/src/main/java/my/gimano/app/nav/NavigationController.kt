@@ -2,6 +2,7 @@ package my.gimano.app.nav
 
 import my.gimano.app.core.GLog
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,12 +15,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 import my.gimano.app.BuildConfig
 import my.gimano.app.core.format.Lang
 import my.gimano.app.core.geo.GeoPoint
+import my.gimano.app.core.geo.GeoMath
+import my.gimano.app.core.geo.Polyline
 import my.gimano.app.core.nav.LocationBatcher
 import my.gimano.app.core.nav.ManeuverFormatter
 import my.gimano.app.core.nav.NavProgress
 import my.gimano.app.core.nav.NavigationTracker
 import my.gimano.app.core.nav.OffRouteDetector
 import my.gimano.app.core.nav.PuckPlacement
+import my.gimano.app.core.nav.RouteGeometry
 import my.gimano.app.core.nav.VoicePromptPlanner
 import my.gimano.app.core.nav.headingDiff
 import my.gimano.app.core.trip.StopList
@@ -84,6 +88,12 @@ data class NavState(
     val tollsPaidMyr: Double = 0.0,
     /** Paid on earlier routes of this trip (before a reroute): added to the current route's estimate. */
     val tollsCarriedMyr: Double = 0.0,
+)
+
+data class RouteComparison(
+    val original: NavState,
+    val request: RouteRequest,
+    val routes: List<Route>,
 )
 
 /**
@@ -362,6 +372,60 @@ class NavigationController(
         planner = VoicePromptPlanner(_state.value.mode.wire)
         offRoute.reset()
         _state.update { it.copy(route = route, toll = null, tollsPaidMyr = tollsCarried, tollsCarriedMyr = tollsCarried) }
+    }
+
+    /** Compare only on request. Queues and traffic estimates never switch an active route. */
+    suspend fun compareRoutes(): RouteComparison? {
+        val current = _state.value
+        val route = current.route ?: return null
+        val destination = current.destination ?: return null
+        val fix = current.fix ?: return null
+        val geometry = tracker?.geometry ?: return null
+        if (!current.active || current.arrived || current.rerouting || current.arrivedAtStop != null) return null
+        if (!fix.simulated && (System.currentTimeMillis() - fix.timeMs > 15_000 ||
+                !my.gimano.app.core.location.FixRules.usable(fix.accuracyM?.toDouble(), false))) return null
+
+        val origin = LatLngDto(fix.point.lat, fix.point.lng)
+        val base = lastRequest ?: RouteRequest(origin, destination.toDto(), vehicle = current.mode.wire)
+        val request = base.copy(origin = origin, waypoints = current.stops.map { it.toDto() }, departAt = null,
+            alternatives = if (current.stops.isEmpty()) 2 else 0)
+        val routes = try {
+            repo.routes(request)
+                .filter { candidate ->
+                    candidate.hidden == null && candidate.polyline != route.polyline &&
+                        !geometry.followsRemainingRoute(RouteGeometry(Polyline.decode(candidate.polyline)))
+                }
+                .sortedBy { it.effectiveDurationS }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            GLog.w("Nav", "Route comparison failed: ${e.javaClass.simpleName}")
+            return null
+        }
+        return RouteComparison(current, request, routes)
+    }
+
+    fun chooseAlternate(comparison: RouteComparison, route: Route): Boolean {
+        val now = _state.value
+        val fix = now.fix ?: return false
+        val origin = comparison.request.origin
+        if (!now.active || now.arrived || now.rerouting || now.arrivedAtStop != null ||
+            now.startedAt != comparison.original.startedAt || now.route?.id != comparison.original.route?.id ||
+            now.stops != comparison.original.stops || route !in comparison.routes ||
+            GeoMath.distanceM(fix.point, GeoPoint(origin.lat, origin.lng)) > 200 ||
+            (!fix.simulated && System.currentTimeMillis() - fix.timeMs > 15_000)) return false
+
+        if (now.simulated) {
+            start(route, now.destination ?: return false, comparison.request, true, now.stops, tripId = now.tripId ?: return false)
+        } else {
+            batcher.drain()?.let { send(it) }
+            lastRequest = comparison.request
+            stopsVisited = 0
+            replaceRoute(route)
+            setLiveAlerts(liveReports)
+            _state.update { it.copy(progress = null) }
+        }
+        return true
     }
 
     /** Add a stop while driving: it becomes the NEXT stop, then the trip is re-planned from here. */

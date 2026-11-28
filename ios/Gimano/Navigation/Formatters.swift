@@ -30,6 +30,14 @@ enum ManeuverFormatter {
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
+    static func rampBannerAction(for type: ManeuverType) -> String? {
+        switch type {
+        case .rampLeft: String(localized: "Take the left ramp")
+        case .rampRight: String(localized: "Take the right ramp")
+        default: nil
+        }
+    }
+
     /// - Parameters:
     ///   - mode: travel mode; walking/cycling get their own departure wording.
     ///   - stopName: set for the arrival maneuver of an intermediate stop.

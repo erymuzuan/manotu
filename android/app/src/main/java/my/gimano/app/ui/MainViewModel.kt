@@ -2016,6 +2016,14 @@ class MainViewModel(private val c: AppContainer) : ViewModel() {
 
     fun setNavExpanded(v: Boolean) = _ui.update { it.copy(navExpanded = v) }
 
+    suspend fun compareDriveRoutes() = c.navigation.compareRoutes()
+
+    fun chooseDriveAlternate(comparison: my.gimano.app.nav.RouteComparison, route: Route): Boolean {
+        if (!c.navigation.chooseAlternate(comparison, route)) return false
+        recenter()
+        return true
+    }
+
     fun overview() {
         val r = nav.value.route ?: return
         val pts = runCatching { Polyline.decode(r.polyline) }.getOrDefault(emptyList())

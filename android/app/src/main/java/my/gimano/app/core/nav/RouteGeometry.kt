@@ -83,4 +83,17 @@ class RouteGeometry(val points: List<GeoPoint>) {
     }
 
     fun distanceAtIndex(i: Int): Double = cumulative[i.coerceIn(0, cumulative.size - 1)]
+
+    /** A freshly planned route can be the same road with the travelled prefix removed. */
+    fun followsRemainingRoute(candidate: RouteGeometry): Boolean {
+        val start = candidate.points.firstOrNull()?.let { snap(it) } ?: return false
+        val remaining = lengthM - start.distanceAlongM
+        if (candidate.lengthM <= 0 || kotlin.math.abs(remaining - candidate.lengthM) > 75) return false
+        return (0..16).all { step ->
+            val fraction = step / 16.0
+            val current = pointAt(start.distanceAlongM + fraction * remaining).first
+            val other = candidate.pointAt(fraction * candidate.lengthM).first
+            GeoMath.distanceM(current, other) <= 30
+        }
+    }
 }

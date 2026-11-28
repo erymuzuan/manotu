@@ -49,6 +49,15 @@
     <string name="stop">Stop</string>
     <string name="continue_drive">Continue</string>
     <string name="overview">Route overview</string>
+    <string name="drive_alternatives">Alternative routes</string>
+    <string name="drive_alternate">Alternate route</string>
+    <string name="drive_current_eta">Current route · about %1$s</string>
+    <string name="drive_faster">About %1$s faster</string>
+    <string name="drive_slower">About %1$s slower</string>
+    <string name="drive_similar_time">About the same time</string>
+    <string name="drive_no_alternatives">No other route found</string>
+    <string name="drive_alternatives_unavailable">Routes unavailable. Check GPS and try again.</string>
+    <string name="drive_stay_on_route">Stay on route</string>
     <string name="rerouting">Recalculating…</string>
     <string name="arrived">You\'ve arrived</string>
     <string name="wrong_entrance">Wrong entrance?</string>

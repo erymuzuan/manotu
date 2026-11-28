@@ -90,6 +90,19 @@ struct RouteTracker: Sendable {
         return progress(for: s)
     }
 
+    /// A freshly planned route can be the same road with the travelled prefix removed.
+    func followsRemainingRoute(_ candidate: RouteGeometry) -> Bool {
+        guard let first = candidate.points.first, let start = snap(first, hint: lastSegment) else { return false }
+        let remaining = geometry.totalM - start.distanceAlongM
+        guard candidate.totalM > 0, abs(remaining - candidate.totalM) <= 75 else { return false }
+        return (0...16).allSatisfy { step in
+            let fraction = Double(step) / 16
+            let current = geometry.point(atAlongM: start.distanceAlongM + fraction * remaining)
+            let other = candidate.point(atAlongM: fraction * candidate.totalM)
+            return Geo.distance(current, other) <= 30
+        }
+    }
+
     func progress(for s: Snap) -> RouteProgress {
         let total = geometry.totalM
         let remaining = max(0, total - s.distanceAlongM)
