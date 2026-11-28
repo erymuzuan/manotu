@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-The final S24 screenshot shows the Facebook composer authored as the Manotu page with the caption and images filled in.
+The built-in Browser evidence shows the Facebook composer authored as the Manotu Page with the caption and images filled in.
