@@ -128,6 +128,7 @@ Smoke test from the Mac: `curl http://100.101.150.9:5080/readyz`.
 | Device | Id |
 |---|---|
 | Samsung S24 (Android) | `adb -s RFCXA0LVBTE …` |
+| Samsung Galaxy S22 (Android Auto) | `adb -P 5043 -s R5CT920VSEH …` on the Mac ADB server used for DHU QA. Check which local server lists the device before running commands. |
 | iPhone 16 (iOS) | `xcrun devicectl … --device 00008140-00154CA90A8B001C` |
 
 Phones reach the backend over Tailscale at `http://100.101.150.9:5080` (plain HTTP in dev:
@@ -252,7 +253,32 @@ and must not claim the entire app or dependency stack is “100% open source” 
   using the address returned by Assistant. Include a supported Malaysian test destination in Play review instructions.
 - Google Play rejected build 16 on 8 December 2026 because its next turn was missing from the instrument
   cluster. Publish the current maneuver and distance to the host with `NavigationManager.updateTrip`
-  during active guidance (NF-4). Run the signed build with `instrumentcluster = true` in the DHU config.
+  during active guidance (NF-4). Use DHU 2.1 with the separate `cluster` display configured. The verified
+  Galaxy S22 workflow and exact setup are in [release-stores](.agents/skills/release-stores/SKILL.md#capture-the-separate-android-auto-cluster-on-the-galaxy-s22).
   Capture the turn arrow and changing distance on the cluster through consecutive turns and while the
   centre display shows another app. Verify stale guidance clears on reroute, arrival, End and host stop.
   Verify ongoing turn-by-turn notifications on Android Auto too (NF-3).
+
+The working launch used the main `dhu-cluster.ini` with `instrumentcluster = true`, followed by both
+Google-supplied display configs. `dhu_dir` is the DHU 2.1 directory, `qa_dir` is the ignored evidence
+directory, and `dhu_port` is the local port assigned by the ADB forward to the S22's port 5277.
+
+```sh
+dhu_port=$(adb -P 5043 -s R5CT920VSEH forward tcp:0 tcp:5277)
+"$dhu_dir/desktop-head-unit" --adb="$dhu_port" -t \
+  -c "$qa_dir/dhu-cluster.ini" \
+  -c "$dhu_dir/config/cluster.ini" \
+  -c "$dhu_dir/config/auxillary_nav.ini"
+```
+
+When Manotu is open on the head unit, enable the simulated drive from a second terminal before selecting Go.
+
+```sh
+adb -P 5043 -s R5CT920VSEH shell dumpsys activity service \
+  my.manotu.app/my.gimano.app.car.ManotuCarAppService AUTO_DRIVE
+```
+
+At the DHU prompt, enter `<cluster> screenshot /absolute/path/cluster-turn-1.png`. Capture a second
+frame a few seconds later using `<cluster> screenshot /absolute/path/cluster-turn-2.png`. The angle
+brackets are literal. On the signed 0.4.5 (17) S22 run to Suria KLCC, these frames showed a left-turn
+arrow at 150 m and then 80 m. The unqualified `screenshot` command captures the centre display.
