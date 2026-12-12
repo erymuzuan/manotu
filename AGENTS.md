@@ -250,3 +250,9 @@ and must not claim the entire app or dependency stack is “100% open source” 
 - Run a real Assistant “Navigate to” request for a Malaysian place through the head unit. Assistant can
   append a full postal address to the place name. Verify the search results, route preview and Go action
   using the address returned by Assistant. Include a supported Malaysian test destination in Play review instructions.
+- Google Play rejected build 16 on 8 December 2026 because its next turn was missing from the instrument
+  cluster. Publish the current maneuver and distance to the host with `NavigationManager.updateTrip`
+  during active guidance (NF-4). Run the signed build with `instrumentcluster = true` in the DHU config.
+  Capture the turn arrow and changing distance on the cluster through consecutive turns and while the
+  centre display shows another app. Verify stale guidance clears on reroute, arrival, End and host stop.
+  Verify ongoing turn-by-turn notifications on Android Auto too (NF-3).

@@ -126,8 +126,8 @@ android {
         create("manotu") {
             dimension = "brand"
             applicationId = "my.manotu.app"
-            versionCode = prop("manotu.versionCode", "16").toInt()
-            versionName = prop("manotu.versionName", "0.4.4")
+            versionCode = prop("manotu.versionCode", "17").toInt()
+            versionName = prop("manotu.versionName", "0.4.5")
             buildConfigField("String", "UPDATE_MANIFEST_URL", "\"https://manotu.app/download/version.json\"")
         }
     }

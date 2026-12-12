@@ -371,7 +371,7 @@ class NavigationController(
         cameraModes.setRoute(route, tracker!!.geometry)
         planner = VoicePromptPlanner(_state.value.mode.wire)
         offRoute.reset()
-        _state.update { it.copy(route = route, toll = null, tollsPaidMyr = tollsCarried, tollsCarriedMyr = tollsCarried) }
+        _state.update { it.copy(route = route, progress = null, toll = null, tollsPaidMyr = tollsCarried, tollsCarriedMyr = tollsCarried) }
     }
 
     /** Compare only on request. Queues and traffic estimates never switch an active route. */
@@ -423,7 +423,6 @@ class NavigationController(
             stopsVisited = 0
             replaceRoute(route)
             setLiveAlerts(liveReports)
-            _state.update { it.copy(progress = null) }
         }
         return true
     }

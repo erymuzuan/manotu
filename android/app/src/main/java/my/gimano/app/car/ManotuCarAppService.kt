@@ -13,6 +13,7 @@ import androidx.car.app.model.Alert
 import androidx.car.app.model.CarText
 import androidx.car.app.navigation.NavigationManager
 import androidx.car.app.navigation.NavigationManagerCallback
+import androidx.car.app.navigation.model.Trip
 import androidx.car.app.validation.HostValidator
 import androidx.car.app.versioning.CarAppApiLevels
 import androidx.lifecycle.Lifecycle
@@ -88,6 +89,8 @@ class ManotuCarSession : Session() {
     private var autoDrive = false
     private var pendingNavigation: Intent? = null
     private var navigating = false
+    private var hostNavigating = false
+    private var lastHostTrip: Trip? = null
     private var alertsTrip: String? = null
     private var homeCamera = false
     private var navScreen: CarNavigationScreen? = null
@@ -124,15 +127,26 @@ class ManotuCarSession : Session() {
         surface = CarMapSurface(carContext, c)
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(surface)
         navManager.setNavigationManagerCallback(object : NavigationManagerCallback {
-            override fun onStopNavigation() = c.navigation.stop()
+            override fun onStopNavigation() {
+                hostNavigating = false
+                lastHostTrip = null
+                c.navigation.stop()
+            }
             override fun onAutoDriveEnabled() { autoDrive = true }
         })
+        // Keep the cluster current when a different app occupies the centre display.
+        lifecycleScope.launch {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.CREATED) {
+                c.navigation.state.collect(::updateHostTrip)
+            }
+        }
         lifecycleScope.launch { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { observe() } }
         lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
             override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
                 surface.release()
                 if (autoDrive && c.navigation.state.value.simulated) c.navigation.stop()
-                if (navigating) runCatching { navManager.navigationEnded() }
+                endHostNavigation()
+                navManager.clearNavigationManagerCallback()
             }
         })
         // docs/driving.md §5: the agreement is never shown in the car; until it is agreed on the phone, say so.
@@ -140,7 +154,7 @@ class ManotuCarSession : Session() {
         if (!agreed()) return CarAgreementScreen(this)
         if (c.navigation.state.value.active) {
             navigating = true
-            runCatching { navManager.navigationStarted() }
+            updateHostTrip(c.navigation.state.value)
         }
         navigationIntentScreen()?.let { screens.push(CarHomeScreen(this)); return it }
         val home = CarHomeScreen(this)
@@ -242,17 +256,35 @@ class ManotuCarSession : Session() {
         return lastPreviewCamera
     }
 
+    private fun updateHostTrip(n: NavState) {
+        if (!n.active || n.arrived || !agreed()) {
+            endHostNavigation()
+            return
+        }
+        if (!hostNavigating) {
+            hostNavigating = runCatching { navManager.navigationStarted() }.isSuccess
+            if (!hostNavigating) return
+        }
+        val trip = carTrip(n, lang, System.currentTimeMillis())
+        if (trip != lastHostTrip && runCatching { navManager.updateTrip(trip) }.isSuccess) lastHostTrip = trip
+    }
+
+    private fun endHostNavigation() {
+        if (hostNavigating) runCatching { navManager.navigationEnded() }
+        hostNavigating = false
+        lastHostTrip = null
+    }
+
     /** Session-wide reactions to the drive: car navigation state, screens, alerts. */
     private fun onNav(n: NavState) {
         if (n.active && !navigating) {
             navigating = true
             homeCamera = false
-            runCatching { navManager.navigationStarted() }
+            updateHostTrip(n)
             preview.value = null
             if (screens.top !is CarNavigationScreen) screens.push(navigationScreen())
         } else if (!n.active && navigating) {
             navigating = false
-            runCatching { navManager.navigationEnded() }
             if (screens.top is CarNavigationScreen) screens.popToRoot()
             homeCamera = false
         }

@@ -19,7 +19,6 @@ import androidx.car.app.model.SearchTemplate
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.MapWithContentTemplate
 import androidx.car.app.versioning.CarAppApiLevels
-import androidx.car.app.navigation.model.Maneuver
 import androidx.car.app.navigation.model.MessageInfo
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.car.app.navigation.model.PlaceListNavigationTemplate
@@ -35,14 +34,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import my.gimano.app.R
-import my.gimano.app.core.car.CarManeuvers
 import my.gimano.app.core.car.CarNavigationIntent
 import my.gimano.app.core.car.CarRules
 import my.gimano.app.core.format.Formatters
 import my.gimano.app.core.geo.GeoMath
 import my.gimano.app.core.geo.GeoPoint
 import my.gimano.app.core.nav.ArrivalText
-import my.gimano.app.core.nav.ManeuverFormatter
 import my.gimano.app.core.nav.NavigationTracker
 import my.gimano.app.core.nav.RouteGeometry
 import my.gimano.app.core.safety.RestrictedZone
@@ -293,8 +290,8 @@ class CarNavigationScreen(private val s: ManotuCarSession) : Screen(s.carContext
         val next = p?.nextManeuver
         if (p == null || next == null || n.rerouting) return b.setNavigationInfo(RoutingInfo.Builder().setLoading(true).build()).build()
 
-        val routing = RoutingInfo.Builder().setCurrentStep(step(next.type, next), distance(p.distanceToNextM))
-        p.thenManeuver?.takeIf { NavigationTracker.showThen(next, it) }?.let { routing.setNextStep(step(it.type, it)) }
+        val routing = RoutingInfo.Builder().setCurrentStep(step(next), distance(p.distanceToNextM))
+        p.thenManeuver?.takeIf { NavigationTracker.showThen(next, it) }?.let { routing.setNextStep(step(it)) }
         b.setNavigationInfo(routing.build())
         val arrive = DateTimeWithZone.create(System.currentTimeMillis() + (p.remainingS * 1000).toLong(), TimeZone.getDefault())
         b.setDestinationTravelEstimate(TravelEstimate.Builder(distance(p.remainingM), arrive)
@@ -302,13 +299,10 @@ class CarNavigationScreen(private val s: ManotuCarSession) : Screen(s.carContext
         return b.build()
     }
 
-    private fun step(type: String, m: my.gimano.app.data.model.Maneuver): Step {
+    private fun step(m: my.gimano.app.data.model.Maneuver): Step {
         // docs/driving.md §5: the final step says where the entrance is.
-        val cue = if (type == "arrive") arrivalLine() ?: ManeuverFormatter.instruction(m, s.lang, nav.mode.wire)
-            else ManeuverFormatter.instruction(m, s.lang, nav.mode.wire)
-        val sb = Step.Builder(cue).setManeuver(Maneuver.Builder(CarManeuvers.type(type)).setIcon(CarIcons.maneuver(type)).build())
-        ManeuverFormatter.road(m)?.let { sb.setRoad(it) }
-        return sb.build()
+        val cue = if (m.type == "arrive") arrivalLine() else null
+        return carManeuverStep(m, s.lang, nav.mode.wire, cue, CarIcons.maneuver(m.type))
     }
 
     private fun distance(m: Double): Distance = carDistance(m)
