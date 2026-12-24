@@ -18,7 +18,7 @@ public static partial class ImportEligibility
 
     public static string? Exclusion(IReadOnlyDictionary<string, string> t)
     {
-        if (t.GetValueOrDefault("addr:country") is { } c && c.ToUpperInvariant() is not ("MY" or "SG" or "BN")) return "outside_region";
+        if (t.GetValueOrDefault("addr:country") is { } c && !CountryResolver.IsSupported(c)) return "outside_region";
         if (RestrictedAreaRules.IsRestricted(t) || t.GetValueOrDefault("military") is { } m && m != "no"
             || t.GetValueOrDefault("amenity") == "shelter" && t.GetValueOrDefault("shelter_type") == "domestic_violence"
             || t.GetValueOrDefault("office") is "intelligence" or "security") return "sensitive_site";

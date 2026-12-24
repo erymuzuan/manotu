@@ -132,11 +132,54 @@ public class CountryResolverTests
     [InlineData(4.3995, 113.9914, "MY")]  // Miri
     [InlineData(5.9804, 116.0735, "MY")]  // Kota Kinabalu
     [InlineData(4.7499, 115.0000, "MY")]  // Limbang (between Brunei's two parts)
+    [InlineData(13.7563, 100.5018, "TH")] // Bangkok
+    [InlineData(18.7883, 98.9853, "TH")]  // Chiang Mai
+    [InlineData(7.8804, 98.3923, "TH")]   // Phuket
+    [InlineData(6.4880, 99.3000, "TH")]   // Ko Lipe
+    [InlineData(6.6238, 100.0673, "TH")]  // Satun
+    [InlineData(6.5270, 100.4180, "TH")]  // Dan Nok
+    [InlineData(5.7731, 101.0725, "TH")]  // Betong
+    [InlineData(6.0290, 101.9660, "TH")]  // Su-ngai Kolok
+    [InlineData(6.4985, 100.4200, "MY")]  // Bukit Kayu Hitam
+    [InlineData(6.6590, 100.3245, "MY")]  // Padang Besar, Perlis
+    [InlineData(6.6500, 100.3300, "TH")]  // Padang Besar, Songkhla
+    [InlineData(6.3200, 99.8400, "MY")]   // Langkawi
+    [InlineData(6.4414, 100.1986, "MY")]  // Kangar
+    [InlineData(6.0150, 101.9780, "MY")]  // Rantau Panjang
+    [InlineData(6.2320, 102.0900, "MY")]  // Pengkalan Kubor
+    [InlineData(5.7050, 100.9990, "MY")]  // Pengkalan Hulu
+    [InlineData(6.8850, 116.8400, "MY")]  // Kudat, Sabah: north of 6.8 but not Thailand
     public void Resolves_country(double lat, double lng, string expected) =>
         Assert.Equal(expected, CountryResolver.Resolve(lat, lng));
 
     [Fact]
     public void Addr_country_tag_wins() => Assert.Equal("SG", CountryResolver.Resolve(3.1, 101.6, "sg"));
+
+    [Theory]
+    [InlineData("TH", null)]
+    [InlineData("th", null)]
+    [InlineData("KH", "outside_region")]
+    public void Import_accepts_covered_countries_only(string country, string? expected) =>
+        Assert.Equal(expected, ImportEligibility.Exclusion(new Dictionary<string, string> { ["addr:country"] = country, ["name"] = "Cafe", ["amenity"] = "cafe" }));
+
+    [Theory]
+    [InlineData(13.7563, 100.5018, true)]   // Bangkok
+    [InlineData(20.4270, 99.8840, true)]    // Mae Sai
+    [InlineData(3.1390, 101.6869, true)]    // Kuala Lumpur
+    [InlineData(5.9804, 116.0735, true)]    // Kota Kinabalu
+    [InlineData(11.5564, 104.9282, false)]  // Phnom Penh
+    [InlineData(17.9757, 102.6331, false)]  // Vientiane
+    [InlineData(16.8409, 96.1735, false)]   // Yangon
+    public void Service_area(double lat, double lng, bool expected) =>
+        Assert.Equal(expected, Gimano.Core.Community.CommunityRules.InServiceArea(lat, lng));
+
+    [Fact]
+    public void Thai_places_are_searchable_by_their_english_name()
+    {
+        var p = OsmImporter.ToPlace("n", 1, PlaceCategory.Other, new Dictionary<string, string> { ["name"] = "วัดอรุณ", ["name:en"] = "Wat Arun" }, 13.7437, 100.4889);
+        Assert.Equal("TH", p.Country);
+        Assert.Contains("Wat Arun", Gimano.Core.Search.SearchQueryBuilder.ToDocument(p)["searchText"]!.GetValue<string>());
+    }
 }
 
 public class OpeningHoursTests

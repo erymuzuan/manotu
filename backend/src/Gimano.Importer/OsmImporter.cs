@@ -870,13 +870,14 @@ public sealed class OsmImporter(GimanoDbContext db, NpgsqlDataSource dataSource,
         total += streets;
 
         // House addresses, and postcode centroids from addresses + places that carry addr:postcode.
-        var postcodes = new Dictionary<string, (double Lat, double Lng, int N, Dictionary<string, int> Cities, string Country)>();
+        var postcodes = new Dictionary<(string Code, bool Thai), (double Lat, double Lng, int N, Dictionary<string, int> Cities, string Country)>();
         void AddPostcode(string? pc, double lat, double lng, string? city, string country)
         {
             if (pc is null || !System.Text.RegularExpressions.Regex.IsMatch(pc, @"^\d{5,6}$")) return;
-            var e = postcodes.GetValueOrDefault(pc, (0, 0, 0, new Dictionary<string, int>(), country));
+            var key = (pc, country == "TH");   // the same 5 digits exist in Malaysia and Thailand
+            var e = postcodes.GetValueOrDefault(key, (0, 0, 0, new Dictionary<string, int>(), country));
             if (!string.IsNullOrWhiteSpace(city)) e.Cities[city] = e.Cities.GetValueOrDefault(city) + 1;
-            postcodes[pc] = (e.Lat + lat, e.Lng + lng, e.N + 1, e.Cities, e.Country);
+            postcodes[key] = (e.Lat + lat, e.Lng + lng, e.N + 1, e.Cities, e.Country);
         }
         var addresses = 0;
         await foreach (var a in db.StreetAddresses.AsNoTracking().AsAsyncEnumerable().WithCancellation(ct))
@@ -901,7 +902,7 @@ public sealed class OsmImporter(GimanoDbContext db, NpgsqlDataSource dataSource,
         {
             var (lat, lng) = (kv.Value.Lat / kv.Value.N, kv.Value.Lng / kv.Value.N);
             var city = kv.Value.Cities.OrderByDescending(c => c.Value).Select(c => c.Key).FirstOrDefault();
-            return SearchQueryBuilder.PostcodeDocument(kv.Key, lat, lng, city ?? areas.Label(lat, lng), kv.Value.Country);
+            return SearchQueryBuilder.PostcodeDocument(kv.Key.Code, lat, lng, city ?? areas.Label(lat, lng), kv.Value.Country);
         }).ToList();
         total += await index.BulkIndexAsync(pcs, target, ct);
         logger.LogInformation("Indexed {Streets} streets, {Addresses} addresses, {Postcodes} postcodes", streets, addresses, pcs.Count);

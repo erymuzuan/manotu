@@ -3,12 +3,18 @@ using Gimano.Core.Geo;
 namespace Gimano.Core.Places;
 
 /// <summary>
-/// Resolves MY / SG / BN for points inside the Geofabrik extract.
+/// Resolves MY / SG / BN / TH for points inside the Geofabrik extracts.
 /// Uses simplified land-border polygons (accurate to a few hundred metres at the borders), which is
 /// enough to scope search; an explicit <c>addr:country</c> tag always wins.
 /// </summary>
 public static class CountryResolver
 {
+    /// <summary>Countries Manotu covers; anything else is outside the service region.</summary>
+    public static bool IsSupported(string? country) => country?.ToUpperInvariant() is "MY" or "SG" or "BN" or "TH";
+
+    // Peninsular Malaysia ends at 6.73° N; west of 106° E, land in our extracts north of this is Thailand.
+    private const double NorthOfMalaysia = 6.8;
+
     // Singapore main island + Jurong/Tuas + Pulau Ubin; the Johor Strait is the boundary.
     private static readonly GeoPoint[] Singapore =
     [
@@ -36,10 +42,11 @@ public static class CountryResolver
 
     public static string Resolve(double lat, double lng, string? addrCountry = null)
     {
-        if (addrCountry is { Length: 2 } c && c.ToUpperInvariant() is "MY" or "SG" or "BN") return c.ToUpperInvariant();
+        if (addrCountry is { } c && IsSupported(c)) return c.ToUpperInvariant();
         if (lat < 1.5 && lng > 103.55 && lng < 104.15 && Inside(Singapore, lat, lng)) return "SG";
         if (lat is > 3.9 and < 5.2 && lng is > 113.9 and < 115.5 &&
             (Inside(BruneiWest, lat, lng) || Inside(BruneiEast, lat, lng))) return "BN";
+        if ((lat > NorthOfMalaysia && lng < 106) || ThailandOutline.Contains(lat, lng)) return "TH";
         return "MY";
     }
 

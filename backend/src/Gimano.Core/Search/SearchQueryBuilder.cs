@@ -414,7 +414,8 @@ public static class SearchQueryBuilder
         ["communityUpdated"] = p.Tags.GetValueOrDefault("manotu:community_updated") == "yes",
         ["brand"] = p.Brand,
         ["aliases"] = SearchAliases.AreaVariants(p.Name, p.Tags),
-        ["searchText"] = string.Join(" ", p.Name, p.Brand, p.Address, p.Tags.GetValueOrDefault("manotu:locality"), p.Tags.GetValueOrDefault("addr:state"), p.Tags.GetValueOrDefault("manotu:admin_names"), p.Tags.GetValueOrDefault("old_name")),
+        ["searchText"] = string.Join(" ", p.Name, p.Brand, p.Address, p.Tags.GetValueOrDefault("manotu:locality"), p.Tags.GetValueOrDefault("addr:state"), p.Tags.GetValueOrDefault("manotu:admin_names"), p.Tags.GetValueOrDefault("old_name"),
+            p.Country == "TH" ? p.Tags.GetValueOrDefault("name:en") : null),   // Thai names are in Thai script; keep them findable in Latin
         ["address"] = p.Address,
         ["category"] = GimanoJson.ToWire(p.Category),
         ["country"] = p.Country,
@@ -489,7 +490,8 @@ public static class SearchQueryBuilder
     /// <summary>A postcode area at the centroid of the addresses/places that carry it.</summary>
     public static JsonObject PostcodeDocument(string postcode, double lat, double lng, string label, string country) => new()
     {
-        ["id"] = "pc-" + postcode,
+        // Thai and Malaysian postcodes are both 5 digits and overlap.
+        ["id"] = (country == "TH" ? "pc-th-" : "pc-") + postcode,
         ["name"] = postcode,
         ["address"] = label,
         ["category"] = "postcode",

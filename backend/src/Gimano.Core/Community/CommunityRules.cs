@@ -45,7 +45,11 @@ public static class CommunityRules
     public static bool IsSearchableBy(PlaceStatus status, Guid? ownerId, Guid? viewer, bool listed = false) =>
         status == PlaceStatus.Published || (status == PlaceStatus.Pending && (listed || (viewer is not null && ownerId == viewer)));
 
-    public static bool InServiceArea(double lat, double lng) => lat is > 0.8 and < 7.5 && lng is > 99.5 and < 119.5;
+    public const string ServiceAreaMessage = "Location must be in Malaysia, Singapore, Brunei or Thailand.";
+
+    /// <summary>The MY/SG/BN box, or inside Thailand's outline (a box would also cover Myanmar, Laos and Cambodia).</summary>
+    public static bool InServiceArea(double lat, double lng) =>
+        (lat is > 0.8 and < 7.5 && lng is > 99.5 and < 119.5) || Places.ThailandOutline.Contains(lat, lng);
 
     public sealed record NearbyName(string Id, string Name, double Lat, double Lng);
 

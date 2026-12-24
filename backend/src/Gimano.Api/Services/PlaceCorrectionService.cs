@@ -35,7 +35,7 @@ public sealed class PlaceCorrectionService(GimanoDbContext db, PlaceSearchIndex 
         if ((edit.Lat is null) != (edit.Lng is null)) throw new ValidationException("lat", "Both coordinates are required.");
         if (edit.Lat is { } lat && edit.Lng is { } lng)
         {
-            if (!double.IsFinite(lat) || !double.IsFinite(lng) || !Core.Community.CommunityRules.InServiceArea(lat, lng)) throw new ValidationException("lat", "Location must be in MY, SG or BN.");
+            if (!double.IsFinite(lat) || !double.IsFinite(lng) || !Core.Community.CommunityRules.InServiceArea(lat, lng)) throw new ValidationException("lat", Core.Community.CommunityRules.ServiceAreaMessage);
             await restricted.EnsureAllowedAsync(new GeoPoint(lat, lng), ct);
         }
         var tags = new Dictionary<string, string>(place.Tags) { ["name"] = edit.Name ?? place.Name };
@@ -70,7 +70,7 @@ public sealed class PlaceCorrectionService(GimanoDbContext db, PlaceSearchIndex 
         if ((edit.Lat is null) != (edit.Lng is null)) throw new ValidationException("lat", "Both coordinates are required.");
         if (edit.Lat is { } lat && edit.Lng is { } lng)
         {
-            if (!double.IsFinite(lat) || !double.IsFinite(lng) || !Core.Community.CommunityRules.InServiceArea(lat, lng)) throw new ValidationException("lat", "Location must be in MY, SG or BN.");
+            if (!double.IsFinite(lat) || !double.IsFinite(lng) || !Core.Community.CommunityRules.InServiceArea(lat, lng)) throw new ValidationException("lat", Core.Community.CommunityRules.ServiceAreaMessage);
             await restricted.EnsureAllowedAsync(new GeoPoint(lat, lng), ct);
         }
         if (edit.Closed == false && (place.HeldForReview || place.ScreeningState is Core.Community.ScreeningState.Checking or Core.Community.ScreeningState.Held or Core.Community.ScreeningState.Rejected))

@@ -142,6 +142,7 @@ public class SearchRankingUnitTests
         var addr = SearchQueryBuilder.AddressDocument(new AddressPoint("n9", "12", "Jalan SS 2/24", "47300", "Petaling Jaya", 3.119, 101.62, "MY"), "SS2");
         Assert.Equal("12, Jalan SS 2/24", addr["name"]!.GetValue<string>());
         Assert.Equal("47300 Petaling Jaya", addr["address"]!.GetValue<string>());
+        Assert.Equal("pc-th-10110", SearchQueryBuilder.PostcodeDocument("10110", 13.74, 100.56, "Khlong Toei", "TH")["id"]!.GetValue<string>());
         Assert.Equal("pc-47300", SearchQueryBuilder.PostcodeDocument("47300", 3.1, 101.6, "Petaling Jaya", "MY")["id"]!.GetValue<string>());
     }
 

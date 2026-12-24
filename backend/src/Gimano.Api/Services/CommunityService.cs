@@ -346,7 +346,7 @@ public sealed class CommunityService(GimanoDbContext db, IEventPublisher bus, Gi
         CheckOptional(req.Description, req.Phone, req.Website, req.OpeningHours, req.Address);
         if (Filter.Check(req.Comment, rejectLinks: false) != TextVerdict.Ok) throw new ValidationException("comment", "Please keep it friendly.");
         if ((req.Lat is null) != (req.Lng is null)) throw new ValidationException("lat", "Both coordinates are required.");
-        if (req.Lat is { } la && req.Lng is { } lo && (!double.IsFinite(la) || !double.IsFinite(lo) || !CommunityRules.InServiceArea(la, lo))) throw new ValidationException("lat", "Location must be in Malaysia, Singapore or Brunei.");
+        if (req.Lat is { } la && req.Lng is { } lo && (!double.IsFinite(la) || !double.IsFinite(lo) || !CommunityRules.InServiceArea(la, lo))) throw new ValidationException("lat", CommunityRules.ServiceAreaMessage);
         if (req.Lat is { } la2 && req.Lng is { } lo2) await restricted.EnsureAllowedAsync(new GeoPoint(la2, lo2), ct);
 
         var suggestion = new PlaceSuggestion { PlaceId = id, UserId = userId, Changes = req, CreatedAt = clock.GetUtcNow(), StreetWayIds = street?.WayIds ?? [], StreetOriginalName = street?.Name };
@@ -405,13 +405,13 @@ public sealed class CommunityService(GimanoDbContext db, IEventPublisher bus, Gi
         if (openingHours is { Length: > 200 }) throw new ValidationException("openingHours", "openingHours max 200 chars.");
     }
 
-    /// <summary>Inside MY/SG/BN (near a road from our extract) and not inside an inland water polygon.</summary>
+    /// <summary>Inside MY/SG/BN/TH (near a road from our extract) and not inside an inland water polygon.</summary>
     private async Task CheckLocationAsync(GeoPoint at, CancellationToken ct)
     {
-        if (!CommunityRules.InServiceArea(at.Lat, at.Lng)) throw new ValidationException("lat", "Location must be in Malaysia, Singapore or Brunei.");
+        if (!CommunityRules.InServiceArea(at.Lat, at.Lng)) throw new ValidationException("lat", CommunityRules.ServiceAreaMessage);
         var pt = at.ToPoint();
         if (!await db.RoadSegments.AnyAsync(s => s.Geom.IsWithinDistance(pt, 2000), ct))
-            throw new ValidationException("lat", "This location is too far from any road (in the sea, or outside Malaysia, Singapore and Brunei).");
+            throw new ValidationException("lat", "This location is too far from any road (in the sea, or outside Malaysia, Singapore, Brunei and Thailand).");
         if (await db.WaterAreas.AnyAsync(w => w.Geom.Intersects(pt), ct))
             throw new ValidationException("lat", "This location is in water. Move the pin onto land.");
     }

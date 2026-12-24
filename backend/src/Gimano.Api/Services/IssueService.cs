@@ -29,7 +29,7 @@ public sealed class IssueService(GimanoDbContext db, IEventPublisher bus, IssueD
     {
         var kind = req.Kind ?? throw new ValidationException("kind", "kind is required.");
         if (!Gimano.Api.Endpoints.Validation.ValidLatLng(req.Lat, req.Lng)) throw new ValidationException("lat", "lat/lng must be valid.");
-        if (!CommunityRules.InServiceArea(req.Lat, req.Lng)) throw new ValidationException("lat", "Location must be in Malaysia, Singapore or Brunei.");
+        if (!CommunityRules.InServiceArea(req.Lat, req.Lng)) throw new ValidationException("lat", CommunityRules.ServiceAreaMessage);
         if (restricted is not null) await restricted.EnsureAllowedAsync(new GeoPoint(req.Lat, req.Lng), ct);
         var user = Moderation.EnsureMayContribute(await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct) ?? throw new UnauthorizedAccessException("Unknown user."));
         var now = clock.GetUtcNow();

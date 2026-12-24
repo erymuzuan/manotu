@@ -1,3 +1,4 @@
+using Gimano.Core.Places;
 using Gimano.Api.Auth;
 using Gimano.Api.Services;
 using Gimano.Core.Contracts;
@@ -48,8 +49,8 @@ public static class PlaceEndpoints
             if (!GimanoJson.TryParseWire<PlaceCategory>(category, out var c)) return Validation.Problem("category", $"Unknown category '{category}'.");
             cat = c;
         }
-        if (country is not null && country.ToUpperInvariant() is not ("MY" or "SG" or "BN"))
-            return Validation.Problem("country", "country must be MY, SG or BN.");
+        if (country is not null && !CountryResolver.IsSupported(country))
+            return Validation.Problem("country", "country must be MY, SG, BN or TH.");
 
         double? nearLat = null, nearLng = null;
         if (!string.IsNullOrEmpty(near))

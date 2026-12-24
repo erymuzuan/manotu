@@ -1,0 +1,6 @@
+# Build context: repository root. Merges the Geofabrik extracts (deploy/osm-merge.sh).
+FROM debian:stable-slim
+RUN apt-get update && apt-get install -y --no-install-recommends osmium-tool curl ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY deploy/osm-merge.sh /usr/local/bin/osm-merge
+RUN sed -i 's/\r$//' /usr/local/bin/osm-merge && chmod +x /usr/local/bin/osm-merge
+ENTRYPOINT ["osm-merge"]

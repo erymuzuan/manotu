@@ -82,7 +82,8 @@ services:
     image: ghcr.io/valhalla/valhalla-scripted:latest
     restart: unless-stopped
     environment:
-      tile_urls: ${VALHALLA_TILE_URLS:-https://download.geofabrik.de/asia/malaysia-singapore-brunei-latest.osm.pbf}
+      # Set VALHALLA_TILE_URLS= (empty) to build from the merged MY/SG/BN + TH file that `osm-merge --valhalla` copies in.
+      tile_urls: ${VALHALLA_TILE_URLS-https://download.geofabrik.de/asia/malaysia-singapore-brunei-latest.osm.pbf}
       use_tiles_ignore_pbf: "True"
       force_rebuild: "False"
       build_admins: "True"
@@ -202,12 +203,22 @@ services:
     image: gimano/importer:dev
     environment:
       <<: *dotnet-env
-      GIMANO_PBF: /data/osm/malaysia-singapore-brunei-latest.osm.pbf
+      GIMANO_PBF: /data/osm/${OSM_EXTRACT:-malaysia-singapore-brunei-latest.osm.pbf}
       GIMANO_TOLLS: /data/tolls/my-toll-rates.csv
     volumes: ["../data/osm:/data/osm", "../data/tolls:/data/tolls"]
     depends_on:
       postgis: { condition: service_healthy }
       opensearch: { condition: service_healthy }
+
+  # Malaysia/Singapore/Brunei + Thailand in one file:  ... --profile tools run --rm osm-merge --valhalla
+  # then set OSM_EXTRACT=manotu-region.osm.pbf and VALHALLA_TILE_URLS= in deploy/.env.
+  osm-merge:
+    profiles: ["tools"]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.osm
+    image: gimano/osm-merge:dev
+    volumes: ["../data/osm:/data/osm", "valhalla:/valhalla"]
 
 volumes:
   backofficekeys:   # ASP.NET Data Protection keys for back-office sign-in cookies
