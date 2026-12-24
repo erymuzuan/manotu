@@ -22,8 +22,8 @@ docker compose -f deploy/docker-compose.yml --profile tools run --rm osm-merge -
 # deploy/.env:  OSM_EXTRACT=manotu-region.osm.pbf   and   VALHALLA_TILE_URLS=     (empty)
 ```
 
-For Thailand it also adds `motorcycle=no` to motorways and expressways that have no motorcycle tag (motorcycles are banned there,
-and Valhalla would allow them). Rebuilding needs Valhalla's old tiles removed: `deploy/PRODUCTION.md`, "Adding Thailand".
+For Thailand it also sets `motorcycle=no` on the main carriageway of motorways and expressways, where motorcycles are banned (some
+sections have no tag, or say yes). Ramps stay as mapped. Rebuilding needs Valhalla's old tiles removed: `deploy/PRODUCTION.md`, "Adding Thailand".
 
 Places within 100 m of a restricted area are hidden. In Thailand, towns and landmarks with a Wikidata entry stay when they are
 outside the area itself, and public military hospitals stay visible.

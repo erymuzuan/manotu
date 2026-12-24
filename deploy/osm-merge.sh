@@ -22,15 +22,22 @@ done
 # Extracts cut at different times can hold two versions of one object, which osmium would keep as duplicates.
 stamps="$(for f in "${files[@]}"; do osmium fileinfo -g header.option.osmosis_replication_timestamp "$f"; done | sort -u)"
 [[ "$(wc -l <<<"$stamps")" == 1 ]] || { echo "Extracts have different timestamps; retry later:" >&2; echo "$stamps" >&2; exit 1; }
-# Thailand bans motorcycles from motorways and expressways, but about a fifth of those ways have no motorcycle tag and Valhalla
-# then allows them. Fill in the missing tag (an existing motorcycle=* is kept). Not for Malaysia, where they are allowed.
+# Motorcycles are banned from Thai motorways and expressways, but some sections have no motorcycle tag (Valhalla then allows them)
+# or say yes. Close every main carriageway. Ramps (motorway_link) stay as mapped: riders use them to reach ordinary roads before the
+# toll gate (WikiProject Thailand, default access restrictions). Not for Malaysia, where motorcycles are allowed.
 for i in "${!files[@]}"; do
   [[ "${files[$i]}" == thailand-latest.osm.pbf ]] || continue
   tmp="$(mktemp -d)"
-  osmium tags-filter -R --no-progress -f opl -o "$tmp/ways.opl" "${files[$i]}" w/highway=motorway,motorway_link w/motorroad=yes
+  osmium tags-filter -R --no-progress -f opl -o "$tmp/ways.opl" "${files[$i]}" w/highway=motorway w/motorroad=yes
   # Bumps the version (second field) so the change replaces the original way.
-  awk '!/[T,]motorcycle=/ { $2 = "v" (substr($2, 2) + 1); sub(/ T/, " Tmotorcycle=no,"); print }' "$tmp/ways.opl" > "$tmp/fix.opl"
-  echo "Thailand: motorcycle=no added to $(wc -l < "$tmp/fix.opl") of $(wc -l < "$tmp/ways.opl") motorway sections"
+  awk '
+    /[T,]highway=[a-z]+_link([, ]|$)/ || /[T,]motorcycle=no([, ]|$)/ { next }
+    /[T,]motorcycle=/ && !/[T,]highway=motorway([, ]|$)/ { next }
+    { $2 = "v" (substr($2, 2) + 1)
+      if (match($0, /[T,]motorcycle=[^, ]*/)) $0 = substr($0, 1, RSTART) "motorcycle=no" substr($0, RSTART + RLENGTH)
+      else sub(/ T/, " Tmotorcycle=no,")
+      print }' "$tmp/ways.opl" > "$tmp/fix.opl"
+  echo "Thailand: motorcycle=no set on $(wc -l < "$tmp/fix.opl") of $(wc -l < "$tmp/ways.opl") motorway sections"
   if [[ -s "$tmp/fix.opl" ]]; then
     osmium cat --no-progress -f osc -o "$tmp/fix.osc" "$tmp/fix.opl"
     osmium apply-changes --no-progress -f pbf -o "$tmp/thailand.osm.pbf" "${files[$i]}" "$tmp/fix.osc"

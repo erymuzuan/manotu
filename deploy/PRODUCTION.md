@@ -148,7 +148,7 @@ $C build osm-merge
 df -h / && free -g                                                  # expect > 15 GB free before starting
 sed -i 's/^OSM_EXTRACT=.*//; s/^VALHALLA_TILE_URLS=.*//' deploy/.env.prod
 printf 'OSM_EXTRACT=manotu-region.osm.pbf\nVALHALLA_TILE_URLS=\n' >> deploy/.env.prod
-$C --profile tools run --rm osm-merge --valhalla                    # also adds motorcycle=no to Thai expressways
+$C --profile tools run --rm osm-merge --valhalla                    # also closes Thai expressways to motorcycles
 $C --profile tools run --rm importer                                # search stays up; the index is swapped at the end
 # Valhalla reuses old tiles even when the PBF changed, so remove them (routing goes down here):
 $C stop valhalla
