@@ -134,30 +134,37 @@ $C pull api worker backoffice importer && $C up -d api worker backoffice # migra
 ```
 
 - Toll table changed (`data/tolls/my-toll-rates.csv`): `$C --profile tools run --rm importer --tolls-only`.
-- New OSM data (monthly): download the PBF, run the importer, delete the PBF. Rebuild Valhalla with
-  `force_rebuild=True` once, or remove the `gimano_valhalla` volume and restart Valhalla.
+- New OSM data (monthly): download the PBF, run the importer, delete the PBF. Build the Valhalla tiles in a second volume and
+  switch, as in "Adding Thailand" below; rebuilding in place stops routing for the whole build.
 
 ### Adding Thailand (not released yet: needs the owner's approval)
 
-Measured on WS556 (24 Dec 2026, 2 CPUs per service): the first import took 72 minutes and peaked at 3.1 GB; the Valhalla build took
-about 5 minutes and filled its 3 GB limit, so production allows 4 GB. The worker reloads the roads after an import and peaked at
-2.0 GB of its 3 GB (old and new road index together). Routing is down during the tile build (the API reports it as
-degraded), so pick a quiet hour. .150 may be slower than WS556.
+Measured on WS556 (24-25 Dec 2026, 2 CPUs per service): the import took 72-77 minutes and peaked at 3.1 GB; the Valhalla build took
+4-6 minutes and filled its 3 GB limit, so production allows 4 GB. The worker reloads the roads after an import and peaked at
+2.0 GB of its 3 GB (old and new road index together). .150 may be slower than WS556.
+
+The new map is built in a second volume while the old one keeps serving. In the rehearsal (production's engine and an MY/SG/BN map
+to the merged map) no request failed during the build, and the switch and the switch back each stopped routing for about 1 second.
 
 ```bash
-$C build osm-merge
 df -h / && free -g                                                  # expect > 15 GB free before starting
-sed -i 's/^OSM_EXTRACT=.*//; s/^VALHALLA_TILE_URLS=.*//' deploy/.env.prod
-printf 'OSM_EXTRACT=manotu-region.osm.pbf\nVALHALLA_TILE_URLS=\n' >> deploy/.env.prod
-$C --profile tools run --rm osm-merge --valhalla                    # also closes Thai expressways to motorcycles
-$C --profile tools run --rm importer                                # search stays up; the index is swapped at the end
-# Valhalla reuses old tiles even when the PBF changed, so remove them (routing goes down here):
-$C stop valhalla
-$C run --rm --no-deps --entrypoint sh valhalla -c 'rm -rf /custom_files/valhalla_tiles /custom_files/valhalla_tiles.tar /custom_files/*file_hashes.txt'
-$C up -d valhalla                                                   # wait for healthy, then delete the PBFs as in section 2
+$C build osm-merge
+NEXT="OSM_EXTRACT=manotu-region.osm.pbf VALHALLA_TILE_URLS= VALHALLA_VOLUME=gimano_valhalla_th VALHALLA_IMAGE=<tested image@sha256:...>"
+N="sudo env $NEXT docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod"
+$N --profile tools run --rm osm-merge --valhalla                    # also closes Thai expressways to motorcycles
+$N --profile tools run --rm importer                                # search stays up; the index is swapped at the end
+$N run --rm -T --no-deps -e serve_tiles=False valhalla              # builds the tiles and exits; the live engine isn't touched
+# Switch: make the settings permanent, then recreate only Valhalla.
+sudo sed -i -E '/^(OSM_EXTRACT|VALHALLA_TILE_URLS|VALHALLA_VOLUME|VALHALLA_IMAGE)=/d' deploy/.env.prod
+printf '%s\n' $NEXT | sudo tee -a deploy/.env.prod > /dev/null
+$C up -d --no-deps valhalla
 ```
 
-To go back: remove the two variables, clear the tiles again, `$C up -d valhalla`, and run the importer on the MY/SG/BN extract.
+Check a Malaysian and a Thai route, then delete the PBFs as in section 2. Run the importer and the tile build one after the other, not
+together (memory). Keep the old volume `gimano_valhalla` (1.4 GB) until the release is accepted.
+
+To go back: remove the four variables and run `$C up -d --no-deps valhalla` (about 1 second), then run the importer on the MY/SG/BN extract.
+Monthly map updates can use the same steps with a new volume name.
 
 ### Back office and maintainer digest
 
