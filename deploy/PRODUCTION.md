@@ -140,7 +140,8 @@ $C pull api worker backoffice importer && $C up -d api worker backoffice # migra
 ### Adding Thailand (not released yet: needs the owner's approval)
 
 Measured on WS556 (24 Dec 2026, 2 CPUs per service): the first import took 72 minutes and peaked at 3.1 GB; the Valhalla build took
-about 5 minutes and filled its 3 GB limit, so production allows 4 GB. Routing is down during the tile build (the API reports it as
+about 5 minutes and filled its 3 GB limit, so production allows 4 GB. The worker reloads the roads after an import and peaked at
+2.0 GB of its 3 GB (old and new road index together). Routing is down during the tile build (the API reports it as
 degraded), so pick a quiet hour. .150 may be slower than WS556.
 
 ```bash
