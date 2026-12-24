@@ -102,7 +102,20 @@ public class SearchRankingUnitTests
         Assert.Contains(should, s => s!["term"]?["nameKey"]?["value"]?.GetValue<string>() == "putrajaya" && s["term"]!["nameKey"]!["boost"]!.GetValue<double>() < SearchQueryBuilder.ExactNameBoost);
         Assert.Contains("address", b["must_not"]!.ToJsonString());
         Assert.Equal(15, body["size"]!.GetValue<int>());
-        Assert.Equal(2, fs["functions"]!.AsArray().Count(f => f!["gauss"] is not null));
+        var functions = fs["functions"]!.AsArray();
+        Assert.Equal(2, functions.Count(f => f!["gauss"] is not null && f["filter"] is null));
+        // A town typed by its whole name is lifted however far it is (and the nearer of two towns with that name wins).
+        var town = functions.Where(f => f!["filter"] is not null).ToList();
+        Assert.Equal(2, town.Count);
+        Assert.All(town, f =>
+        {
+            var filter = f!["filter"]!["bool"]!["filter"]!.ToJsonString();
+            Assert.Contains("\"nameKey\":[\"putrajaya\"]", filter);
+            Assert.Contains("\"category\":\"area\"", filter);
+            Assert.Contains("\"gte\":6", filter);
+        });
+        Assert.Single(town, f => f!["gauss"] is not null);
+        Assert.Single(SearchQueryBuilder.Build(new SearchQuery("Putrajaya", null, null))["query"]!["function_score"]!["functions"]!.AsArray(), f => f!["filter"] is not null);
         Assert.Null(body["sort"]);
         Assert.NotNull(SearchQueryBuilder.Build(new SearchQuery("x", 3.1, 101.6, SortNearest: true))["sort"]);
     }

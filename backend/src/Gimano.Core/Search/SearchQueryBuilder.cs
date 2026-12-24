@@ -43,6 +43,12 @@ public static class SearchQueryBuilder
     public const double AreaBoost = 6;
     public const double DuplicateRadiusM = 50;
 
+    /// <summary>A town, district, city or state (OsmCategoryMapper.Popularity: a plain town is 6), not a village or a neighbourhood.</summary>
+    public const double TownPopularity = 6;
+
+    /// <summary>As much as the two distance terms can give a place next to the user, so a town typed by name never loses to them.</summary>
+    public const double TownNameWeight = 4;
+
     private static JsonObject Gauss(double lat, double lng, string offset, string scale, double decay, double weight) => new()
     {
         ["gauss"] = new JsonObject
@@ -55,6 +61,27 @@ public static class SearchQueryBuilder
         },
         ["weight"] = weight,
     };
+
+    /// <summary>
+    /// A town typed by its whole name comes first however far it is: "Bangkok" is the city, not a station platform or a bank branch
+    /// nearby. Between two towns of the same name (Betong in Sarawak and in Yala) the nearer one wins.
+    /// </summary>
+    private static IEnumerable<JsonObject> TownNamed(IReadOnlyCollection<string> keys, double? lat, double? lng)
+    {
+        JsonObject Filter() => new()
+        {
+            ["bool"] = new JsonObject
+            {
+                ["filter"] = new JsonArray(Terms("nameKey", keys), Term("category", "area"),
+                    new JsonObject { ["range"] = new JsonObject { ["popularity"] = new JsonObject { ["gte"] = TownPopularity } } }),
+            }
+        };
+        yield return new JsonObject { ["filter"] = Filter(), ["weight"] = TownNameWeight };
+        if (lat is not { } la || lng is not { } lo) yield break;
+        var near = Gauss(la, lo, "0km", "300km", 0.5, 1);
+        near["filter"] = Filter();
+        yield return near;
+    }
 
     private static JsonObject Term(string field, string value, double? boost = null) => boost is { } b
         ? new JsonObject { ["term"] = new JsonObject { [field] = new JsonObject { ["value"] = value, ["boost"] = b } } }
@@ -167,6 +194,8 @@ public static class SearchQueryBuilder
             functions.Add(Gauss(lat, lng, "500m", "20km", 0.5, 2.5));
             functions.Add(Gauss(lat, lng, "0km", "3km", 0.5, 1.5));
         }
+        var names = texts.Select(t => TextNormalizer.Compact(t.Text)).Where(k => k.Length > 0).Distinct().ToList();
+        if (names.Count > 0) foreach (var f in TownNamed(names, q.Lat, q.Lng)) functions.Add(f);
 
         var body = new JsonObject
         {

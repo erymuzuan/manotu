@@ -299,6 +299,61 @@ public class OpenSearchIntegrationFindingPlacesTests
     ];
 
     [Fact]
+    public async Task Towns_typed_by_name_beat_nearby_places_of_that_name()
+    {
+        var prefix = $"gimano-ft{Guid.NewGuid():N}"[..20] + "-";
+        var index = OpenSearchIntegrationTests.Create(prefix, out var client);
+        if (index is null) { Assert.Skip("GIMANO_OS_URL not set"); return; }
+        static Place Th(string id, string name, string en, PlaceCategory cat, double lat, double lng, double pop, string? brand = null)
+        {
+            var p = P(id, name, cat, lat, lng, brand, pop: pop);
+            p.Country = "TH";
+            p.Tags = new() { ["name:en"] = en };
+            return p;
+        }
+        try
+        {
+            await index.EnsureIndexAsync();
+            var places = new List<Place>
+            {
+                Th("bkk", "กรุงเทพมหานคร", "Bangkok", PlaceCategory.Area, 13.752, 100.494, 13),
+                Th("bank1", "ธนาคารกรุงเทพ", "Bangkok Bank", PlaceCategory.Bank, 7.005, 100.462, 1.5, "Bangkok Bank"),
+                Th("bank2", "Bangkok Bank", "Bangkok Bank Hat Yai", PlaceCategory.Atm, 7.003, 100.469, 1.5, "Bangkok Bank"),
+                Th("btth", "เบตง", "Betong", PlaceCategory.Area, 5.772, 101.072, 9),
+                Th("bcp", "บางจาก", "Bang Chak", PlaceCategory.Area, 13.70, 100.60, 4),
+                Th("bcf", "บางจาก", "Bangchak", PlaceCategory.Fuel, 13.74, 100.54, 2.5, "Bangchak"),
+                P("btsw", "Betong", PlaceCategory.Area, 1.411, 111.530, place: "town", pop: 7),
+                P("btr", "Betong", PlaceCategory.Restaurant, 3.140, 101.690),
+            };
+            for (var i = 0; i < 6; i++) places.Add(Th($"pf{i}", "กรุงเทพ", "Bangkok", PlaceCategory.Other, 13.7400 + i * 0.001, 100.517, 1));
+            await index.BulkIndexAsync(places.Select(p => SearchQueryBuilder.ToDocument(p)).ToList());
+            await index.RefreshAsync();
+            var table = AliasTable.Embedded();
+            var pipeline = new SearchPipeline(index, () => table);
+            var failures = new List<string>();
+            async Task First(string q, double lat, double lng, string id)
+            {
+                var (r, _, _) = await pipeline.RunAsync(new SearchRequest(q, lat, lng, Limit: 5), QueryParser.Parse(q, lat, lng), new AreaLocator([]), default);
+                if (r.Count == 0 || r[0].Id != id) failures.Add($"Assert-rank '{q}' from {lat},{lng}: expected {id}; got {string.Join(" | ", r.Select(h => $"{h.Id} {h.Name}"))}");
+            }
+            await First("Bangkok", 13.75, 100.53, "bkk");       // the station's platforms carry the same English name
+            await First("Bangkok", 7.0, 100.47, "bkk");         // Bangkok Bank branches in Hat Yai
+            await First("Bangkok", 3.14, 101.69, "bkk");
+            await First("Bangkok Bank", 7.0, 100.47, "bank2");  // a longer name is still the place itself
+            await First("Betong", 1.55, 110.35, "btsw");        // Kuching: the Sarawak town
+            await First("Betong", 6.55, 101.29, "btth");        // Yala: the Thai town
+            await First("Bangchak", 13.75, 100.53, "bcf");      // a neighbourhood never outranks the brand
+            Assert.True(failures.Count == 0, string.Join("\n", failures));
+        }
+        finally
+        {
+            var all = await client.Indices.GetAsync<OpenSearch.Net.StringResponse>(prefix + "*");
+            if (all.Success && System.Text.Json.Nodes.JsonNode.Parse(all.Body) is System.Text.Json.Nodes.JsonObject o)
+                foreach (var (name, _) in o) await client.Indices.DeleteAsync<OpenSearch.Net.StringResponse>(name);
+        }
+    }
+
+    [Fact]
     public async Task Red_list_from_petaling_jaya()
     {
         var prefix = $"gimano-fp{Guid.NewGuid():N}"[..20] + "-";
