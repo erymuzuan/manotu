@@ -12,6 +12,19 @@ data/import.sh              # import with the local .NET SDK (Postgres + OpenSea
 data/import.sh --docker     # or as a container inside the compose stack
 ```
 
+### Adding Thailand
+
+`osm-merge` downloads the MY/SG/BN and Thailand extracts, checks their md5 and that both have the same data timestamp,
+and merges them into `osm/manotu-region.osm.pbf`. Valhalla must also get the single merged file, not two URLs.
+
+```bash
+docker compose -f deploy/docker-compose.yml --profile tools run --rm osm-merge --valhalla
+# deploy/.env:  OSM_EXTRACT=manotu-region.osm.pbf   and   VALHALLA_TILE_URLS=     (empty)
+```
+
+Limits today: place names are shown as mapped (usually Thai script) and are also searchable by `name:en`; Thai text isn't
+split into words by the search analyser; toll fares cover Malaysia only.
+
 The importer is idempotent: places are upserted (and ones that disappeared from OSM are deleted),
 road segments and the OpenSearch `places` index are rebuilt. Accepted place corrections are replayed
 before locality enrichment and indexing. Street-name overlays retain captured OSM way identities.

@@ -173,6 +173,15 @@ public class CountryResolverTests
     public void Service_area(double lat, double lng, bool expected) =>
         Assert.Equal(expected, Gimano.Core.Community.CommunityRules.InServiceArea(lat, lng));
 
+    [Theory]
+    [InlineData("กองพันพิเศษ ทหารราบที่ 7", true)]      // battalion
+    [InlineData("เรือนจำจังหวัดหนองบัวลำภู", true)]      // provincial prison
+    [InlineData("หน่วยเฉพาะกิจกรมทหารราบที่ 7", true)]   // term in the middle of a run of text
+    [InlineData("ธนาคารทหารไทยธนชาต", false)]           // TTB bank
+    [InlineData("วัดอรุณ", false)]
+    public void Thai_sensitive_names_are_recognised(string name, bool expected) =>
+        Assert.Equal(expected, RestrictedAreaRules.HasSensitiveTerm(name));
+
     [Fact]
     public void Thai_places_are_searchable_by_their_english_name()
     {

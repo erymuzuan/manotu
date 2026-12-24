@@ -111,7 +111,8 @@ services:
     restart: unless-stopped
     logging: *logging
     environment:
-      tile_urls: https://download.geofabrik.de/asia/malaysia-singapore-brunei-latest.osm.pbf
+      # Empty VALHALLA_TILE_URLS = build from the merged MY/SG/BN + TH file that `osm-merge --valhalla` copies in.
+      tile_urls: ${VALHALLA_TILE_URLS-https://download.geofabrik.de/asia/malaysia-singapore-brunei-latest.osm.pbf}
       use_tiles_ignore_pbf: "True"
       force_rebuild: "False"
       build_admins: "True"
@@ -130,7 +131,7 @@ services:
       start_period: 60m
     deploy:
       resources:
-        limits: { cpus: "2.0", memory: 3g }
+        limits: { cpus: "2.0", memory: 4g }   # building MY/SG/BN + TH tiles filled 3 GB; serving needs < 1 GB
 
   api:
     image: ${REGISTRY:?}/gimano-api:${TAG:?}
@@ -214,7 +215,7 @@ services:
       api: { condition: service_started }
     deploy:
       resources:
-        limits: { cpus: "2.0", memory: 1536m }   # in-memory road index ≈ 450 MB
+        limits: { cpus: "2.0", memory: 3g }   # road index with TH ≈ 1 GB, 1.4 GB while loading; a reload holds two
 
   # Maintainer back office (Blazor): feedback, crash groups, replies, agent tokens (docs/back-office.md). Never public:
   # bind it to 127.0.0.1 (reach it with `tailscale serve` or an SSH tunnel) or to an address only the VPN reaches.
@@ -255,7 +256,7 @@ services:
     logging: *logging
     environment:
       <<: *app-env
-      GIMANO_PBF: /data/osm/malaysia-singapore-brunei-latest.osm.pbf
+      GIMANO_PBF: /data/osm/${OSM_EXTRACT:-malaysia-singapore-brunei-latest.osm.pbf}
       GIMANO_TOLLS: /data/tolls/my-toll-rates.csv
       OpenSearch__TimeoutSeconds: "300"
     volumes: ["../data/osm:/data/osm", "../data/tolls:/data/tolls"]
@@ -265,6 +266,18 @@ services:
     deploy:
       resources:
         limits: { cpus: "2.0", memory: 4g }
+
+  # Downloads and merges the MY/SG/BN and TH extracts (data/README.md "Adding Thailand"). Built on this host: it is only osmium + curl.
+  osm-merge:
+    profiles: ["tools"]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.osm
+    image: gimano-osm-merge:local
+    volumes: ["../data/osm:/data/osm", "valhalla:/valhalla"]
+    deploy:
+      resources:
+        limits: { cpus: "2.0", memory: 2g }
 
 networks:
   gimano: {}

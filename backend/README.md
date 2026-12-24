@@ -134,7 +134,7 @@ dotnet ef migrations add <Name> -p src/Gimano.BackOffice -s src/Gimano.BackOffic
   mean per segment; jam when `< 0.5 × free-flow` with ≥ 3 distinct users; jams recomputed every 30 s.
 - **Alerts**: TTLs, “still there” extension (+50 % of base, max 3×), “not there” expiry (reputation-weighted ×2),
   150 m same-heading de-duplication — see `Gimano.Core/Alerts/AlertRules.cs`.
-- **Countries** (MY/SG/BN) are resolved with simplified border polygons (`CountryResolver`), not admin relations.
+- **Countries** (MY/SG/BN/TH) are resolved with simplified border polygons (`CountryResolver`), not admin relations.
 
 ## Place-search coverage and corrections
 

@@ -86,7 +86,7 @@ GET /geocode/reverse?lat=&lng=
 ### Finding places (`GET /search`)
 
 Parameters: `q` (≤ 100 chars), `lat`/`lng` = the user (distances are measured from here), `near=lat,lng` = the map
-centre (ranking origin when given), `limit` (≤ 50), `category`, `country` (MY/SG/BN), `sort=relevance` (default) or
+centre (ranking origin when given), `limit` (≤ 50), `category`, `country` (MY/SG/BN/TH), `sort=relevance` (default) or
 `nearest`, `exact=true` (no spelling correction).
 
 `viewport=lon,lat;lon,lat;lon,lat;lon,lat` is an optional captured visible-ground polygon (3–8
@@ -300,7 +300,7 @@ Rate limits answer `429` with `Retry-After` and `retryAfterSeconds` (B5 "You can
   with `notDuplicateOf: existing.id` lets it through to the AI check, which is told the user said it is different;
 - rate limit: 10 new places per user per day, 3 public ones per hour;
 - text filter (profanity/spam/URLs in names), Malay and English;
-- coordinates inside MY/SG/BN and not in water (OSM water polygons).
+- coordinates inside MY/SG/BN/TH and not in water (OSM water polygons).
 
 ### Restricted areas: no military, national-security or at-risk sites
 

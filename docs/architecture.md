@@ -102,8 +102,9 @@ GPS pings don't use the durable `gimano.events` exchange. They go through a sepa
 
 ## Malaysia-first data
 
-- Extract: `https://download.geofabrik.de/asia/malaysia-singapore-brunei-latest.osm.pbf`
-- Places carry `country` (MY/SG/BN): an explicit supported country tag wins; simplified
+- Extracts: Geofabrik `malaysia-singapore-brunei` and, once enabled on a host, `thailand`, merged into one PBF by
+  `osm-merge` (`deploy/osm-merge.sh`); see `data/README.md`
+- Places carry `country` (MY/SG/BN/TH): an explicit supported country tag wins; simplified
   country polygons are the current fallback. Search can explicitly filter one country.
 - Named public destinations are eligible even without a known presentation category (`Other`).
   Sensitive sites and personal residential records are excluded before search indexing.

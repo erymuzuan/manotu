@@ -34,13 +34,21 @@ public static class RestrictedAreaRules
         "cctv", "pengawal", "pondok pengawal", "pondok jaga", "pintu belakang", "rondaan", "waktu rondaan", "pagar rosak",
         "tiada pengawal", "tak ada pengawal", "guard post", "guardhouse", "security guard", "back entrance", "patrol",
         "security camera", "unguarded",
+        // Thai: army camp, battalion, regiment, military district, (naval) base, air base, air wing, company, armoury,
+        // prison, correctional institution, emergency shelter. Not plain "ทหาร" (soldier): it is in a bank's name.
+        "ค่ายทหาร", "กองพัน", "กรมทหาร", "มณฑลทหาร", "ฐานทัพ", "ฐานบิน", "กองบิน", "กองร้อย", "คลังแสง", "คลังอาวุธ",
+        "เรือนจำ", "ทัณฑสถาน", "บ้านพักฉุกเฉิน",
     ];
 
+    private static bool IsThai(string term) => term[0] is >= '\u0E00' and <= '\u0E7F';
+
     private static readonly Regex Matcher = new(
-        @"(?<![\p{L}\p{N}])(" + string.Join("|", Terms.Select(t => Regex.Escape(Fold(t)).Replace(@"\ ", @"\s+"))) + @")(?![\p{L}\p{N}])",
+        // Thai is written without spaces, so its terms match anywhere; the others only as whole words.
+        "(?:" + string.Join("|", Terms.Where(IsThai).Select(t => Regex.Escape(Fold(t)))) + ")|" +
+        @"(?<![\p{L}\p{N}])(" + string.Join("|", Terms.Where(t => !IsThai(t)).Select(t => Regex.Escape(Fold(t)).Replace(@"\ ", @"\s+"))) + @")(?![\p{L}\p{N}])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    /// <summary>True when the text contains a term as a whole word or phrase (case- and accent-insensitive).</summary>
+    /// <summary>True when the text contains a term as a whole word or phrase, or anywhere for Thai (case- and accent-insensitive).</summary>
     public static bool HasSensitiveTerm(params string?[] texts) =>
         texts.Any(t => !string.IsNullOrWhiteSpace(t) && Matcher.IsMatch(Fold(t!)));
 
