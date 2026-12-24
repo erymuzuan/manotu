@@ -187,7 +187,23 @@ public class CountryResolverTests
     {
         var p = OsmImporter.ToPlace("n", 1, PlaceCategory.Other, new Dictionary<string, string> { ["name"] = "วัดอรุณ", ["name:en"] = "Wat Arun" }, 13.7437, 100.4889);
         Assert.Equal("TH", p.Country);
-        Assert.Contains("Wat Arun", Gimano.Core.Search.SearchQueryBuilder.ToDocument(p)["searchText"]!.GetValue<string>());
+        var doc = Gimano.Core.Search.SearchQueryBuilder.ToDocument(p);
+        Assert.Contains("Wat Arun", doc["searchText"]!.GetValue<string>());
+        Assert.Contains("watarun", doc["nameKey"]!.AsArray().Select(k => k!.GetValue<string>()));
+        Assert.Contains("watarun", doc["nameKeys"]!.AsArray().Select(k => k!.GetValue<string>()));
+        Assert.Equal("Wat Arun", doc["nameEn"]!.GetValue<string>());
+        // Malaysian documents keep a single key and carry no English name.
+        var my = OsmImporter.ToPlace("n", 2, PlaceCategory.Other, new Dictionary<string, string> { ["name"] = "Masjid Jamek", ["name:en"] = "Jamek Mosque" }, 3.149, 101.696);
+        Assert.Equal("masjidjamek", Gimano.Core.Search.SearchQueryBuilder.ToDocument(my)["nameKey"]!.GetValue<string>());
+        Assert.Null(Gimano.Core.Search.SearchQueryBuilder.ToDocument(my)["nameEn"]);
+    }
+
+    [Fact]
+    public void Thai_vowels_and_tones_are_kept_when_normalising()
+    {
+        Assert.Equal("วัดอรุณ", Gimano.Core.Search.TextNormalizer.Compact("วัดอรุณ"));
+        Assert.NotEqual(Gimano.Core.Search.TextNormalizer.Compact("ป่า"), Gimano.Core.Search.TextNormalizer.Compact("ป้า"));
+        Assert.Equal("cafe", Gimano.Core.Search.TextNormalizer.Compact("café"));
     }
 }
 

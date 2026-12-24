@@ -18,7 +18,12 @@ public static class TextNormalizer
         var sb = new StringBuilder(text.Length);
         foreach (var raw in text)
         {
-            if (CharUnicodeInfo.GetUnicodeCategory(raw) == UnicodeCategory.NonSpacingMark) continue;
+            if (CharUnicodeInfo.GetUnicodeCategory(raw) == UnicodeCategory.NonSpacingMark)
+            {
+                // Thai vowels and tone marks are letters of the word, not accents.
+                if (raw is >= '\u0E00' and <= '\u0E7F') sb.Append(raw);
+                continue;
+            }
             var ch = Fold(raw);
             if (ch is '\'' or '’' or '‘' or '`' or '´') continue;
             if (ch == '&') { sb.Append(" dan "); continue; }

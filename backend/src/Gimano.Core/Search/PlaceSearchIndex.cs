@@ -11,7 +11,11 @@ namespace Gimano.Core.Search;
 
 public sealed record PlaceHit(string Id, string Name, PlaceCategory Category, string Address, double Lat, double Lng, string? Brand, double Score,
     PlaceSource Source = PlaceSource.Osm, PlaceStatus? Status = null, double? Rating = null, int ReviewCount = 0, string? ThumbKey = null,
-    string? OpeningHours = null, IReadOnlyList<string>? Warnings = null);
+    string? OpeningHours = null, IReadOnlyList<string>? Warnings = null, string? NameEn = null)
+{
+    /// <summary>Every name the place can be typed by: the shown one and, for Thai places, the English one.</summary>
+    public string SearchName => NameEn is null ? Name : Name + " " + NameEn;
+}
 
 /// <summary>Index naming: every index and alias goes through <c>OpenSearch:IndexPrefix</c> (e.g. "gimano-").</summary>
 public sealed record OpenSearchIndexOptions(string Prefix = "", int Replicas = 0)
@@ -176,7 +180,8 @@ public sealed class PlaceSearchIndex(IOpenSearchLowLevelClient client, OpenSearc
                 s["reviewCount"]?.GetValue<int>() ?? 0,
                 s["thumbKey"]?.GetValue<string>(),
                 s["openingHours"]?.GetValue<string>(),
-                PlaceWarnings.Normalize(s["warnings"]?.AsArray().Select(w => w?.GetValue<string>()))));
+                PlaceWarnings.Normalize(s["warnings"]?.AsArray().Select(w => w?.GetValue<string>())),
+                s["nameEn"]?.GetValue<string>()));
         }
         return result;
     }

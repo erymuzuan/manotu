@@ -223,6 +223,10 @@ public class FindingPlacesUnitTests
         Assert.Null(SearchPipeline.CorrectedFor(["family mart"], [S("Family Mart Damansara", "FamilyMart")]));
         Assert.Null(SearchPipeline.CorrectedFor(["petronas zaaba"], [S("Petronas", "Petronas", "Persiaran Zaaba")]));
         Assert.Null(SearchPipeline.CorrectedFor(null, [S("Toilet", null)]));
+        // A Thai place found by its English name is a literal match, not a spelling correction.
+        var thai = S("วัดอรุณ", null);
+        Assert.NotNull(SearchPipeline.CorrectedFor(["wat arun"], [thai]));
+        Assert.Null(SearchPipeline.CorrectedFor(["wat arun"], [thai], new Dictionary<string, string> { [thai.Id] = "วัดอรุณ Wat Arun" }));
         Assert.True(SearchPipeline.SurauOrder(1300, "Madrasah Salahuddin", PlaceCategory.Surau, [PlaceCategory.Surau, PlaceCategory.Mosque])
                     > SearchPipeline.SurauOrder(1800, "Surau Al-Ikhlas", PlaceCategory.Surau, [PlaceCategory.Surau, PlaceCategory.Mosque]));
         Assert.True(SearchPipeline.CategoryOrder(1800, PlaceCategory.Surau, [PlaceCategory.Surau, PlaceCategory.Mosque])

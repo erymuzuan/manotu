@@ -41,7 +41,8 @@ public sealed class SearchPipeline(PlaceSearchIndex index, Func<AliasTable> alia
         var limit = Math.Clamp(r.Limit, 1, SearchQueryBuilder.MaxLimit);
         var ranked = await ResolveAsync(r, parsed, areas, oLat, oLng, limit, ct);
         var results = await FinishAsync(ranked, r, uLat, uLng, limit, ct);
-        return (results, ranked.Interpretation, results.Count > 0 ? ranked.AreaCorrection ?? CorrectedFor(ranked.LiteralTexts, results) : null);
+        return (results, ranked.Interpretation, results.Count > 0 ? ranked.AreaCorrection ?? CorrectedFor(ranked.LiteralTexts, results,
+            ranked.Hits.Where(h => h.NameEn is not null).DistinctBy(h => h.Id).ToDictionary(h => h.Id, h => h.SearchName)) : null);
     }
 
     public const double MaxCorrectionDistanceM = 3_000;
@@ -65,10 +66,11 @@ public sealed class SearchPipeline(PlaceSearchIndex index, Func<AliasTable> alia
     /// Results that came only through typo tolerance are labelled: when none of the top 3 literally contains the query (after
     /// normalisation and aliases), correctedQuery = the top result's brand or name ("famly mart" → "FamilyMart").
     /// </summary>
-    internal static string? CorrectedFor(IReadOnlyList<string>? literalTexts, IReadOnlyList<PlaceSummary> results)
+    internal static string? CorrectedFor(IReadOnlyList<string>? literalTexts, IReadOnlyList<PlaceSummary> results,
+        IReadOnlyDictionary<string, string>? searchNames = null)
     {
         if (literalTexts is null || results.Count == 0) return null;
-        if (results.Take(3).Any(s => literalTexts.Any(t => LiterallyMatches(t, s.Name, s.Brand, s.Address)))) return null;
+        if (results.Take(3).Any(s => literalTexts.Any(t => LiterallyMatches(t, searchNames?.GetValueOrDefault(s.Id) ?? s.Name, s.Brand, s.Address)))) return null;
         return results[0].Brand ?? results[0].Name;
     }
 
@@ -140,7 +142,7 @@ public sealed class SearchPipeline(PlaceSearchIndex index, Func<AliasTable> alia
         var keys = variants.Append(norm).Select(TextNormalizer.Compact).ToHashSet();
         if (oLat is not null && oLng is not null && general.Any(h => h.Brand is { } brand && keys.Contains(TextNormalizer.Compact(brand))))
             general = (await QueryAsync(r, SearchQueryBuilder.BuildChainSearch(textQ, keys), ct)).Concat(general).DistinctBy(h => h.Id).ToList();
-        var exact = general.Any(h => keys.Contains(TextNormalizer.Compact(h.Name)) || (h.Brand is { } b && keys.Contains(TextNormalizer.Compact(b))));
+        var exact = general.Any(h => keys.Contains(TextNormalizer.Compact(h.Name)) || (h.NameEn is { } en && keys.Contains(TextNormalizer.Compact(en))) || (h.Brand is { } b && keys.Contains(TextNormalizer.Compact(b))));
 
         // Step 4: brand (or category) + area — "kfc ss2", "mydin shah alam", "minyak shah alam".
         if (!exact && SplitArea(norm, areas, oLat, oLng, !r.Exact) is { } split)
@@ -182,7 +184,7 @@ public sealed class SearchPipeline(PlaceSearchIndex index, Func<AliasTable> alia
         var key = TextNormalizer.Compact(text);
         if (r.Exact || lat is not { } la || lng is not { } lo || words.Length < 2 || key.Length < 5 || key.Any(char.IsDigit)) return hits;
         double Distance(PlaceHit h) => GeoMath.HaversineM(la, lo, h.Lat, h.Lng);
-        var literals = hits.Where(h => LiterallyMatches(text, h.Name, h.Brand, null)).ToList();
+        var literals = hits.Where(h => LiterallyMatches(text, h.SearchName, h.Brand, null)).ToList();
         var exactDistance = literals.Select(Distance).DefaultIfEmpty(double.MaxValue).Min();
         var candidates = await QueryAsync(r, SearchQueryBuilder.Build(new SearchQuery(text, la, lo, 10, r.Category, r.Country, r.Viewer,
             RadiusM: MaxCorrectionDistanceM, SortNearest: true)), ct, area);
@@ -238,7 +240,7 @@ public sealed class SearchPipeline(PlaceSearchIndex index, Func<AliasTable> alia
 
         var list = SearchResults.Dedupe(ranked.Hits, h => h.Name, h => (h.Lat, h.Lng), ranked.Hits.Count);
         if (r.Exact && ranked.LiteralTexts is { } literalTexts)
-            list = list.Where(h => literalTexts.Any(t => LiterallyMatches(t, h.Name, h.Brand, h.Address))).ToList();
+            list = list.Where(h => literalTexts.Any(t => LiterallyMatches(t, h.SearchName, h.Brand, h.Address))).ToList();
         if (!ranked.KeepOrder) list = SearchResults.ChainsNearestFirst(list, h => SearchResults.ChainKey(h.Name, h.Brand), FromOrigin);
         if (ranked.Interpretation.Kind is "category" or "category_area" && ranked.Interpretation.Categories is { Count: > 1 } cats)
             list = list.OrderBy(h => SurauOrder(CategoryOrder(FromOrigin(h) ?? 0, h.Category, cats), h.Name, h.Category, cats)).ToList();

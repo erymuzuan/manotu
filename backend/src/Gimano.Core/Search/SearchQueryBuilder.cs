@@ -288,7 +288,7 @@ public static class SearchQueryBuilder
     });
 
     private static JsonArray SourceFields() =>
-        new("id", "name", "category", "address", "location", "brand", "country", "source", "status", "rating", "reviewCount", "thumbKey", "nameKey", "postcode", "openingHours", "warnings");
+        new("id", "name", "category", "address", "location", "brand", "country", "source", "status", "rating", "reviewCount", "thumbKey", "nameKey", "postcode", "openingHours", "warnings", "nameEn");
 
     private static JsonArray Filters(SearchQuery q)
     {
@@ -402,6 +402,7 @@ public static class SearchQueryBuilder
                 ["thumbKey"] = new JsonObject { ["type"] = "keyword", ["index"] = false },
                 ["openingHours"] = new JsonObject { ["type"] = "keyword", ["index"] = false },
                 ["warnings"] = new JsonObject { ["type"] = "keyword", ["index"] = false },
+                ["nameEn"] = new JsonObject { ["type"] = "keyword", ["index"] = false },
             }
         }
     };
@@ -415,7 +416,7 @@ public static class SearchQueryBuilder
         ["brand"] = p.Brand,
         ["aliases"] = SearchAliases.AreaVariants(p.Name, p.Tags),
         ["searchText"] = string.Join(" ", p.Name, p.Brand, p.Address, p.Tags.GetValueOrDefault("manotu:locality"), p.Tags.GetValueOrDefault("addr:state"), p.Tags.GetValueOrDefault("manotu:admin_names"), p.Tags.GetValueOrDefault("old_name"),
-            p.Country == "TH" ? p.Tags.GetValueOrDefault("name:en") : null),   // Thai names are in Thai script; keep them findable in Latin
+            NameEn(p)),   // Thai names are in Thai script; keep them findable in Latin
         ["address"] = p.Address,
         ["category"] = GimanoJson.ToWire(p.Category),
         ["country"] = p.Country,
@@ -427,7 +428,12 @@ public static class SearchQueryBuilder
         ["thumbKey"] = agg?.ThumbKey,
         ["openingHours"] = p.OpeningHours,
         ["warnings"] = Warnings(PlaceWarnings.FromOsmTags(p.Tags)),
-    }, p.Name, p.Brand);
+        ["nameEn"] = NameEn(p),
+    }, p.Name, p.Brand, NameEn(p));
+
+    /// <summary>The English name of a Thai place shown under another (usually Thai-script) name.</summary>
+    private static string? NameEn(Place p) =>
+        p.Country == "TH" && p.Tags.GetValueOrDefault("name:en") is { Length: > 0 } en && en != p.Name ? en : null;
 
     public static JsonObject ToDocument(CommunityPlace p, PlaceAggregates? agg = null) => WithKeys(new JsonObject
     {
@@ -503,10 +509,10 @@ public static class SearchQueryBuilder
         ["nameKey"] = postcode,
     };
 
-    private static JsonObject WithKeys(JsonObject doc, string name, string? brand)
+    private static JsonObject WithKeys(JsonObject doc, string name, string? brand, string? nameEn = null)
     {
-        doc["nameKey"] = TextNormalizer.Compact(name);
-        doc["nameKeys"] = new JsonArray(TextNormalizer.NameKeys(name).Select(k => (JsonNode)JsonValue.Create(k)!).ToArray());
+        doc["nameKey"] = nameEn is null ? TextNormalizer.Compact(name) : new JsonArray(TextNormalizer.Compact(name), TextNormalizer.Compact(nameEn));
+        doc["nameKeys"] = new JsonArray(TextNormalizer.NameKeys(name).Concat(TextNormalizer.NameKeys(nameEn)).Distinct().Select(k => (JsonNode)JsonValue.Create(k)!).ToArray());
         doc["brandKey"] = string.IsNullOrWhiteSpace(brand) ? null : TextNormalizer.Compact(brand);
         return doc;
     }
