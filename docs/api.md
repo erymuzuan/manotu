@@ -136,7 +136,8 @@ Steps, in order:
    Corrected locality spellings populate `correctedQuery`. In viewport mode, the captured polygon and
    its centre remain authoritative even when the query contains another locality.
 8. **Ranking**: a whole-name or brand match and areas beat names that merely contain the word; distance (from `near`, else
-   the user) and popularity add to that. **Chains are always nearest-first**: results with the same spacing-free name keep
+   the user) and popularity add to that. A town, district or state typed by its whole name (or its English name in
+   Thailand) comes first however far it is; of two with the same name, the nearer. **Chains are always nearest-first**: results with the same spacing-free name keep
    the positions ranking gave them but are re-ordered by distance, and get `chainGroup: {key, name, countNearby}`
    (outlets within 10 km), so the app can show "FamilyMart · 12 berdekatan". Same name within 50 m → one result.
 9. **Suggestions outside viewport mode**: when nothing matches, `noMatch: true` and `suggestions` (a category word inside the query, e.g.

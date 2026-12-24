@@ -80,6 +80,7 @@ public class SearchRankingUnitTests
         Assert.Contains("Wilayah Persekutuan Putrajaya", a);
         Assert.Contains("Pusat Pentadbiran", a);
         Assert.DoesNotContain("Putrajaya Putrajaya", a);
+        Assert.Equal("บางกอก", SearchAliases.AreaVariants("กรุงเทพมหานคร", T("name:en", "Bangkok", "name:ms", "Bangkok", "alt_name", "บางกอก"), "Bangkok"));
         Assert.Null(SearchAliases.AreaVariants("Kedai Runcit Ah Seng", T("name", "Kedai Runcit Ah Seng")));
     }
 

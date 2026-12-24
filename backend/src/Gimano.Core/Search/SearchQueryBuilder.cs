@@ -78,7 +78,7 @@ public static class SearchQueryBuilder
         };
         yield return new JsonObject { ["filter"] = Filter(), ["weight"] = TownNameWeight };
         if (lat is not { } la || lng is not { } lo) yield break;
-        var near = Gauss(la, lo, "0km", "800km", 0.5, 1);
+        var near = Gauss(la, lo, "0km", "800km", 0.5, 2);
         near["filter"] = Filter();
         yield return near;
     }
@@ -453,7 +453,7 @@ public static class SearchQueryBuilder
         ["closed"] = p.Tags.GetValueOrDefault("manotu:closed") == "yes",
         ["communityUpdated"] = p.Tags.GetValueOrDefault("manotu:community_updated") == "yes",
         ["brand"] = p.Brand,
-        ["aliases"] = SearchAliases.AreaVariants(p.Name, p.Tags),
+        ["aliases"] = SearchAliases.AreaVariants(p.Name, p.Tags, NameEn(p)),
         ["searchText"] = string.Join(" ", p.Name, p.Brand, p.Address, p.Tags.GetValueOrDefault("manotu:locality"), p.Tags.GetValueOrDefault("addr:state"), p.Tags.GetValueOrDefault("manotu:admin_names"), p.Tags.GetValueOrDefault("old_name"),
             NameEn(p)),   // Thai names are in Thai script; keep them findable in Latin
         ["address"] = p.Address,

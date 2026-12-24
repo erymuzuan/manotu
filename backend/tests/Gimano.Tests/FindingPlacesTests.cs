@@ -39,6 +39,8 @@ public class FindingPlacesUnitTests
         Assert.Contains("mcdonalds", t.Rewrites("mcd"));
         Assert.Contains("7 eleven", t.Rewrites("7e"));
         Assert.Contains("jalan ss2", t.Rewrites("jln ss2"));
+        Assert.Contains("กรุงเทพมหานคร", t.Rewrites("กรุงเทพ"));
+        Assert.Contains("กรุงเทพมหานคร", t.Rewrites("krung thep"));
         Assert.Equal(2, t.Rewrites("kk").Count);   // klinik kesihatan AND Kota Kinabalu
         Assert.Empty(t.Rewrites("kedai ali"));
         Assert.Equal([PlaceCategory.Fuel], t.Category("minyak"));
@@ -341,6 +343,8 @@ public class OpenSearchIntegrationFindingPlacesTests
                 if (r.Count == 0 || r[0].Id != id) failures.Add($"Assert-rank '{q}' from {lat},{lng}: expected {id}; got {string.Join(" | ", r.Select(h => $"{h.Id} {h.Name}"))}");
             }
             await First("Bangkok", 13.75, 100.53, "bkk");       // the station's platforms carry the same English name
+            await First("กรุงเทพ", 13.75, 100.53, "bkk");        // the everyday Thai name (aliases.csv)
+            await First("Krung Thep", 7.0, 100.47, "bkk");
             await First("Bangkok", 7.0, 100.47, "bkk");         // Bangkok Bank branches in Hat Yai
             await First("Bangkok", 3.14, 101.69, "bkk");
             await First("Bangkok Bank", 7.0, 100.47, "bank2");  // a longer name is still the place itself

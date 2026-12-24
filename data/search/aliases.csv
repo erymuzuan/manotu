@@ -27,6 +27,11 @@ pwtc,World Trade Centre Kuala Lumpur,rename,en,PWTC became WTCKL (2018)
 ppukm,Hospital Canselor Tuanku Muhriz,rename,ms,PPUKM renamed HCTM (2019)
 hukm,Hospital Canselor Tuanku Muhriz,rename,ms,HUKM/PPUKM renamed HCTM (2019)
 klinik 1malaysia,Klinik Komuniti,rename,ms,Klinik 1Malaysia renamed Klinik Komuniti
+# ---- Thailand: Bangkok is mapped under its long official name ---------------------------------
+กรุงเทพ,กรุงเทพมหานคร,rename,th,everyday name of Bangkok
+กรุงเทพฯ,กรุงเทพมหานคร,rename,th,everyday name of Bangkok (abbreviation mark)
+กทม,กรุงเทพมหานคร,rename,th,abbreviation of Bangkok
+krung thep,กรุงเทพมหานคร,rename,en,romanised everyday name of Bangkok
 # ---- hospitals, clinics, campuses, transport: abbreviations ----------------------------------
 hkl,Hospital Kuala Lumpur,rename,ms,
 ppum,Pusat Perubatan Universiti Malaya,rename,ms,
