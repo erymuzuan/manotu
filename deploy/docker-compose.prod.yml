@@ -107,7 +107,7 @@ services:
   # First start downloads the Geofabrik extract and builds tiles (~20–40 min with 2 threads). The PBF is not needed
   # afterwards (use_tiles_ignore_pbf) and can be deleted to save ~250 MB (PRODUCTION.md).
   valhalla:
-    image: ghcr.io/valhalla/valhalla-scripted:latest
+    image: ${VALHALLA_IMAGE:-ghcr.io/valhalla/valhalla-scripted:latest}
     restart: unless-stopped
     logging: *logging
     environment:
@@ -287,5 +287,7 @@ volumes:
   osdata:
   rabbitdata:
   valhalla:
+    # A new map is built in a second volume while this one keeps serving; changing the name switches over (PRODUCTION.md).
+    name: ${VALHALLA_VOLUME:-gimano_valhalla}
   media:
   backofficekeys:   # ASP.NET Data Protection keys for back-office sign-in cookies
