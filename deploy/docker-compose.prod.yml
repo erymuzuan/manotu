@@ -3,8 +3,8 @@
 #   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d
 #   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod --profile tools run --rm importer
 #
-# Only the API is published (on the LAN interface, for IIS ARR on 172.30.30.13). PostGIS and Valhalla run here with no
-# host ports. RabbitMQ and OpenSearch are the SHARED instances on 172.30.30.149 (vhost "gimano", index prefix "gimano-"),
+# The API and back office are published on the LAN interface (for IIS ARR on 172.30.30.13), and Valhalla for RxPOS behind a firewall
+# rule. PostGIS has no host port. RabbitMQ and OpenSearch are the SHARED instances on 172.30.30.149 (vhost "gimano", index prefix "gimano-"),
 # configured via RABBITMQ_* / OPENSEARCH_* in deploy/.env.prod. Self-hosters can run local ones with --profile local-infra
 # (see .env.prod.example for the matching values).
 # Sized for a shared host (6 vCPU, ~13 GiB free RAM, < 10 GB of volumes): every service has a memory limit.
@@ -123,6 +123,9 @@ services:
       server_threads: "2"
       serve_tiles: "True"
     volumes: ["valhalla:/custom_files"]
+    # For RxPOS (KhaiDelivery, KhaiRider). The engine has no login: install deploy/gimano-routing-firewall.service before setting
+    # VALHALLA_BIND to the LAN address (PRODUCTION.md). Without it the port answers only on this host.
+    ports: ["${VALHALLA_BIND:-127.0.0.1}:${VALHALLA_PORT:-8002}:8002"]
     networks: [gimano]
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://localhost:8002/status || exit 1"]

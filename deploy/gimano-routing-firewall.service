@@ -1,0 +1,16 @@
+# Limits the routing engine's port 8002 on .150 to RxPOS production: .151 over the network, and .150 itself (local traffic doesn't
+# arrive on eth0). The engine has no login. Ports published by Docker bypass ufw, so the rule is in Docker's DOCKER-USER chain.
+# It runs before Docker, which keeps the chain, so the port is never open without the rule. Install: deploy/PRODUCTION.md.
+[Unit]
+Description=Allow only RxPOS servers to reach the Manotu routing engine (tcp 8002)
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment="RULE=-i eth0 ! -s 172.30.30.151 -p tcp -m conntrack --ctorigdst 172.30.30.150 --ctorigdstport 8002 -j DROP"
+ExecStart=/bin/sh -c 'iptables -w -n -L DOCKER-USER >/dev/null 2>&1 || iptables -w -N DOCKER-USER; iptables -w -C DOCKER-USER $RULE 2>/dev/null || iptables -w -I DOCKER-USER $RULE'
+ExecStop=/bin/sh -c 'iptables -w -D DOCKER-USER $RULE'
+
+[Install]
+WantedBy=multi-user.target

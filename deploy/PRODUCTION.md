@@ -178,6 +178,22 @@ routes on a trial, build the tiles in a new volume with the new engine and switc
 deliveries from these distances. The digest is a nightly build with no version tag, so its publisher could remove it: don't delete the
 image from .150.
 
+### Routing engine access for RxPOS (port 8002)
+
+The owner approved this on 25 Dec 2026 for RxPOS production only: `172.30.30.150` and `172.30.30.151`. The engine has no login, so never
+publish it through IIS or Cloudflare. Install the firewall rule first, then publish the port:
+
+```bash
+sudo cp deploy/gimano-routing-firewall.service /etc/systemd/system/ && sudo systemctl daemon-reload
+sudo systemctl enable --now gimano-routing-firewall
+sudo iptables -S DOCKER-USER                                        # must list the DROP rule for port 8002
+echo 'VALHALLA_BIND=172.30.30.150' | sudo tee -a deploy/.env.prod > /dev/null
+$C up -d --no-deps valhalla
+```
+
+Check that `http://172.30.30.150:8002/status` answers from .150 and .151 and times out from any other machine. To close the port, remove
+`VALHALLA_BIND` and run the last command again. Request limits agreed with RxPOS: 10 per second and 4 at a time.
+
 ### Back office and maintainer digest
 
 The back office (`gimano-backoffice`, Blazor; docs/back-office.md) runs next to the api and is public at
