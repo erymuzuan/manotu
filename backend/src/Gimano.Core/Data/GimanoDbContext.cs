@@ -64,6 +64,7 @@ public sealed class GimanoDbContext(DbContextOptions<GimanoDbContext> options) :
     {
         b.HasPostgresExtension("postgis");
         b.HasPostgresExtension("pg_trgm");
+        PlaceTagQueries.Map(b);
 
         b.Entity<User>(e =>
         {

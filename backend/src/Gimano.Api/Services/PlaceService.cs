@@ -38,7 +38,7 @@ public sealed class PlaceService(GimanoDbContext db, PlaceSearchIndex index, Tim
         var terms = TextNormalizer.Tokens(q.Q).Where(t => t is not ("di" or "in" or "near" or "at")).ToArray();
         if (q.Category is { } selected && TextNormalizer.Normalize(q.Q) == GimanoJson.ToWire(selected)) terms = [];
         var limit = Math.Clamp(q.Limit, 1, SearchQueryBuilder.MaxLimit);
-        var query = db.Places.AsNoTracking().Where(p => !p.Tags.ContainsKey("manotu:closed") || p.Tags["manotu:closed"] != "yes");
+        var query = db.Places.AsNoTracking().NotClosed();
         if (q.Viewport is { } viewport) query = query.Where(p => viewport.Polygon.Covers(p.Location));
         if (q.Category is { } cat) query = query.Where(p => p.Category == cat);
         if (q.Country is { } c) query = query.Where(p => p.Country == c);
@@ -47,11 +47,7 @@ public sealed class PlaceService(GimanoDbContext db, PlaceSearchIndex index, Tim
         foreach (var term in terms)
         {
             var pattern = "%" + term.Replace("%", "").Replace("_", "") + "%";
-            query = query.Where(p => EF.Functions.ILike(p.Name, pattern) || (p.Brand != null && EF.Functions.ILike(p.Brand, pattern))
-                || EF.Functions.ILike(p.Address, pattern)
-                || (p.Tags.ContainsKey("manotu:locality") && EF.Functions.ILike(p.Tags["manotu:locality"], pattern))
-                || (p.Tags.ContainsKey("manotu:admin_names") && EF.Functions.ILike(p.Tags["manotu:admin_names"], pattern))
-                || (p.Tags.ContainsKey("old_name") && EF.Functions.ILike(p.Tags["old_name"], pattern)));
+            query = query.MatchingText(pattern);
             community = community.Where(p => EF.Functions.ILike(p.Name, pattern) || EF.Functions.ILike(p.Address, pattern));
         }
         if (q.Viewport is { } view) community = community.Where(p => view.Polygon.Covers(p.Location));
@@ -104,7 +100,7 @@ public sealed class PlaceService(GimanoDbContext db, PlaceSearchIndex index, Tim
     public async Task<IReadOnlyList<PlaceSummary>> NearbyAsync(GeoPoint at, PlaceCategory? category, double radiusM, int limit, Guid? viewer, CancellationToken ct, string lang = "en")
     {
         var pt = at.ToPoint();
-        var query = db.Places.AsNoTracking().Where(p => !p.Tags.ContainsKey("manotu:closed") || p.Tags["manotu:closed"] != "yes").Where(p => p.Location.IsWithinDistance(pt, radiusM));
+        var query = db.Places.AsNoTracking().NotClosed().Where(p => p.Location.IsWithinDistance(pt, radiusM));
         if (category is { } c) query = query.Where(p => p.Category == c);
         var rows = await query.OrderBy(p => p.Location.Distance(pt)).Take(limit).ToListAsync(ct);
 
