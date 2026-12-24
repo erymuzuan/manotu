@@ -324,6 +324,10 @@ public class OpenSearchIntegrationFindingPlacesTests
                 Th("bcf", "บางจาก", "Bangchak", PlaceCategory.Fuel, 13.74, 100.54, 2.5, "Bangchak"),
                 P("btsw", "Betong", PlaceCategory.Area, 1.411, 111.530, place: "town", pop: 7),
                 P("btr", "Betong", PlaceCategory.Restaurant, 3.140, 101.690),
+                P("klt", "Klang", PlaceCategory.Area, 3.044, 101.446, place: "town", pop: 10),
+                P("kls", "Klang", PlaceCategory.TransitStation, 3.080, 101.420),
+                P("sgm", "Song", PlaceCategory.Area, 2.010, 112.550, place: "town", pop: 7),
+                Th("sgt", "สอง", "Song", PlaceCategory.Area, 18.470, 100.180, 7),
             };
             for (var i = 0; i < 6; i++) places.Add(Th($"pf{i}", "กรุงเทพ", "Bangkok", PlaceCategory.Other, 13.7400 + i * 0.001, 100.517, 1));
             await index.BulkIndexAsync(places.Select(p => SearchQueryBuilder.ToDocument(p)).ToList());
@@ -342,6 +346,8 @@ public class OpenSearchIntegrationFindingPlacesTests
             await First("Bangkok Bank", 7.0, 100.47, "bank2");  // a longer name is still the place itself
             await First("Betong", 1.55, 110.35, "btsw");        // Kuching: the Sarawak town
             await First("Betong", 6.55, 101.29, "btth");        // Yala: the Thai town
+            await First("Klang", 5.41, 100.33, "klt");          // the station is nearer to Penang than the town centre
+            await First("Song", 3.14, 101.69, "sgm");           // Kuala Lumpur: Sarawak is nearer than northern Thailand
             await First("Bangchak", 13.75, 100.53, "bcf");      // a neighbourhood never outranks the brand
             Assert.True(failures.Count == 0, string.Join("\n", failures));
         }

@@ -241,7 +241,9 @@ public sealed class SearchPipeline(PlaceSearchIndex index, Func<AliasTable> alia
         var list = SearchResults.Dedupe(ranked.Hits, h => h.Name, h => (h.Lat, h.Lng), ranked.Hits.Count);
         if (r.Exact && ranked.LiteralTexts is { } literalTexts)
             list = list.Where(h => literalTexts.Any(t => LiterallyMatches(t, h.SearchName, h.Brand, h.Address))).ToList();
-        if (!ranked.KeepOrder) list = SearchResults.ChainsNearestFirst(list, h => SearchResults.ChainKey(h.Name, h.Brand), FromOrigin);
+        // A town and its station share a name but aren't a chain: the station may not take the town's place for being a little nearer.
+        if (!ranked.KeepOrder) list = SearchResults.ChainsNearestFirst(list,
+            h => SearchResults.ChainKey(h.Name, h.Brand) is { Length: > 0 } key && h.Category == PlaceCategory.Area ? "area:" + key : SearchResults.ChainKey(h.Name, h.Brand), FromOrigin);
         if (ranked.Interpretation.Kind is "category" or "category_area" && ranked.Interpretation.Categories is { Count: > 1 } cats)
             list = list.OrderBy(h => SurauOrder(CategoryOrder(FromOrigin(h) ?? 0, h.Category, cats), h.Name, h.Category, cats)).ToList();
         else if (r.SortNearest || ranked.Interpretation.Kind is "category" or "category_area")

@@ -78,7 +78,7 @@ public static class SearchQueryBuilder
         };
         yield return new JsonObject { ["filter"] = Filter(), ["weight"] = TownNameWeight };
         if (lat is not { } la || lng is not { } lo) yield break;
-        var near = Gauss(la, lo, "0km", "300km", 0.5, 1);
+        var near = Gauss(la, lo, "0km", "800km", 0.5, 1);
         near["filter"] = Filter();
         yield return near;
     }
