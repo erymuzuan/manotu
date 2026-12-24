@@ -193,9 +193,8 @@ struct SearchView: View {
     }
 
     private func subtitle(_ r: PlaceSummary) -> String {
-        guard let open = r.openNow else { return r.address }
-        let state = open ? String(localized: "Open now") : String(localized: "Closed")
-        return r.address.isEmpty ? state : "\(r.address) · \(state)"
+        let state = r.openNow.map { $0 ? String(localized: "Open now") : String(localized: "Closed") }
+        return [r.nameEn, r.address, state].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// Sort chips + the spelling-fix line (board "Search results with spelling fix").

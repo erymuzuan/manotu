@@ -101,6 +101,8 @@ data class Recent(
 data class PlaceSummary(
     val id: String,
     val name: String,
+    /** English name of a Thai place shown under its Thai name; null otherwise. */
+    val nameEn: String? = null,
     val category: String = "other",
     val address: String = "",
     val lat: Double,
@@ -192,6 +194,7 @@ data class SearchSuggestion(
 data class Place(
     val id: String,
     val name: String,
+    val nameEn: String? = null,
     val category: String = "other",
     val address: String = "",
     val lat: Double,

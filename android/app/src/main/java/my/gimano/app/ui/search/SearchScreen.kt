@@ -290,7 +290,7 @@ private fun SectionTitle(t: String) {
 private fun ResultRow(p: PlaceSummary, hasFix: Boolean, onClick: () -> Unit) {
     Column {
         PlaceRow(
-            "map", p.name, p.address,
+            "map", p.name, listOfNotNull(p.nameEn, p.address.takeIf { it.isNotBlank() }).joinToString(" · "),
             p.distanceM?.takeIf { hasFix }?.let { Formatters.distance(it) }, onClick,
             leading = { CategoryBadge(p.category) },
             badge = if (p.source == "community") stringResource(if (p.status == "published") R.string.community else R.string.unverified) else null,

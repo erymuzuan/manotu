@@ -22,6 +22,21 @@ done
 # Extracts cut at different times can hold two versions of one object, which osmium would keep as duplicates.
 stamps="$(for f in "${files[@]}"; do osmium fileinfo -g header.option.osmosis_replication_timestamp "$f"; done | sort -u)"
 [[ "$(wc -l <<<"$stamps")" == 1 ]] || { echo "Extracts have different timestamps; retry later:" >&2; echo "$stamps" >&2; exit 1; }
+# Thailand bans motorcycles from motorways and expressways, but about a fifth of those ways have no motorcycle tag and Valhalla
+# then allows them. Fill in the missing tag (an existing motorcycle=* is kept). Not for Malaysia, where they are allowed.
+for i in "${!files[@]}"; do
+  [[ "${files[$i]}" == thailand-latest.osm.pbf ]] || continue
+  tmp="$(mktemp -d)"
+  osmium tags-filter -R --no-progress -f opl -o "$tmp/ways.opl" "${files[$i]}" w/highway=motorway,motorway_link w/motorroad=yes
+  # Bumps the version (second field) so the change replaces the original way.
+  awk '!/[T,]motorcycle=/ { $2 = "v" (substr($2, 2) + 1); sub(/ T/, " Tmotorcycle=no,"); print }' "$tmp/ways.opl" > "$tmp/fix.opl"
+  echo "Thailand: motorcycle=no added to $(wc -l < "$tmp/fix.opl") of $(wc -l < "$tmp/ways.opl") motorway sections"
+  if [[ -s "$tmp/fix.opl" ]]; then
+    osmium cat --no-progress -f osc -o "$tmp/fix.osc" "$tmp/fix.opl"
+    osmium apply-changes --no-progress -f pbf -o "$tmp/thailand.osm.pbf" "${files[$i]}" "$tmp/fix.osc"
+    files[$i]="$tmp/thailand.osm.pbf"
+  fi
+done
 osmium merge --no-progress --overwrite -f pbf -o "$OUT.tmp" "${files[@]}"
 mv "$OUT.tmp" "$OUT"
 ls -l "$OUT"; echo "Data timestamp: $stamps"

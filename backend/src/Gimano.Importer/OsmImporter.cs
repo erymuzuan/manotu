@@ -513,12 +513,22 @@ public sealed class OsmImporter(GimanoDbContext db, NpgsqlDataSource dataSource,
         }
         logger.LogInformation("Wrote {Count} restricted areas", count);
         await DropRestrictedRoadsAsync(ct);
-        await using var hide = new NpgsqlCommand("""
-            DELETE FROM places p USING restricted_areas r WHERE ST_DWithin(p.location, r.geom, 100);
-            DELETE FROM street_addresses p USING restricted_areas r WHERE ST_DWithin(p.location, r.geom, 100);
-            """, conn) { CommandTimeout = 1800 };
+        await using var hide = new NpgsqlCommand(HideNearRestrictedSql, conn) { CommandTimeout = 1800 };
         await hide.ExecuteNonQueryAsync(ct);
     }
+
+    /// <summary>
+    /// Hides places in or within 100 m of a restricted area. Thailand only: a named town, or a public landmark with a Wikidata
+    /// entry, stays when it is outside the shape itself (Bangkok's city point and Wat Arun are 33 m and 48 m from one).
+    /// Curated areas have no exception.
+    /// </summary>
+    internal const string HideNearRestrictedSql = """
+        DELETE FROM places p USING restricted_areas r WHERE ST_DWithin(p.location, r.geom, 100)
+          AND NOT (p.country = 'TH' AND NOT r.curated AND NOT ST_Intersects(p.location, r.geom)
+            AND (p.category = 'Area' OR (p.tags->>'wikidata' IS NOT NULL
+              AND p.category IN ('Temple', 'Mosque', 'Church', 'Tourism', 'Hospital', 'University', 'Mall', 'TransitStation'))));
+        DELETE FROM street_addresses p USING restricted_areas r WHERE ST_DWithin(p.location, r.geom, 100);
+        """;
 
     private async Task DropRestrictedRoadsAsync(CancellationToken ct)
     {

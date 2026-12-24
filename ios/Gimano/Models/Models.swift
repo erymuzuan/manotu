@@ -302,6 +302,8 @@ enum PlaceStatus: String, Codable, Sendable {
 struct PlaceSummary: Codable, Sendable, Identifiable, Hashable {
     var id: String
     var name: String
+    /// English name of a Thai place shown under its Thai name; nil otherwise.
+    var nameEn: String?
     var category: PlaceCategory
     var address: String
     var lat: Double
@@ -386,6 +388,8 @@ struct SearchOutcome: Sendable {
 struct Place: Codable, Sendable, Identifiable, Hashable {
     var id: String
     var name: String
+    /// English name of a Thai place shown under its Thai name; nil otherwise.
+    var nameEn: String?
     var category: PlaceCategory
     var address: String
     var lat: Double
@@ -425,6 +429,7 @@ struct Place: Codable, Sendable, Identifiable, Hashable {
         s.heldForReview = heldForReview
         s.screening = screening
         s.warnings = warnings
+        s.nameEn = nameEn
         s.confirmationsWeighted = confirmationsWeighted
         s.required = required
         return s

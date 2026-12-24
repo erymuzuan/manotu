@@ -102,7 +102,7 @@ public static class SearchQueryBuilder
                 {
                     ["multi_match"] = new JsonObject
                     {
-                        ["query"] = norm, ["fields"] = new JsonArray("name^0.8", "brand^0.6"), ["operator"] = "and", ["fuzziness"] = WordFuzziness, ["prefix_length"] = 1,
+                        ["query"] = norm, ["fields"] = new JsonArray("name^0.8", "nameEn^0.8", "brand^0.6"), ["operator"] = "and", ["fuzziness"] = WordFuzziness, ["prefix_length"] = 1,
                     }
                 });
             // Spacing-insensitive keys: "family mart" = "FamilyMart", "7 eleven" = "7-Eleven"; fuzzy for "famly mart".
@@ -122,7 +122,14 @@ public static class SearchQueryBuilder
             should.Add(Term("brandKey", compact, BrandBoost * w));
             if (compact.Length >= 3) should.Add(new JsonObject { ["prefix"] = new JsonObject { ["nameKey"] = new JsonObject { ["value"] = compact, ["boost"] = NamePrefixBoost * w } } });
             if (compact.Length >= 4) should.Add(Fuzzy("brandKey", compact, BrandBoost * 0.5 * w));
-            should.Add(new JsonObject { ["match_phrase_prefix"] = new JsonObject { ["name"] = new JsonObject { ["query"] = norm, ["boost"] = 3 * w } } });
+            // The English name of a Thai place counts like its shown name, so "Betong" is the town before a restaurant of that name.
+            should.Add(new JsonObject
+            {
+                ["dis_max"] = new JsonObject
+                {
+                    ["queries"] = new JsonArray(PhrasePrefix("name", norm, 3 * w), PhrasePrefix("nameEn", norm, 3 * w)),
+                }
+            });
             should.Add(new JsonObject { ["match"] = new JsonObject { ["aliases"] = new JsonObject { ["query"] = norm, ["boost"] = AliasBoost * w } } });
         }
         should.Add(Term("status", "published", 2));
@@ -178,6 +185,9 @@ public static class SearchQueryBuilder
         if (q.SortNearest && q.Lat is { } sl && q.Lng is { } sg) body["sort"] = NearestSort(sl, sg);
         return q.Viewport?.Constrain(body) ?? body;
     }
+
+    private static JsonObject PhrasePrefix(string field, string query, double boost) =>
+        new() { ["match_phrase_prefix"] = new JsonObject { [field] = new JsonObject { ["query"] = query, ["boost"] = boost } } };
 
     /// <summary>"Nearest X": category filter, optional radius, distance order (step 5).</summary>
     public static JsonObject BuildCategory(SearchQuery q)
@@ -402,7 +412,7 @@ public static class SearchQueryBuilder
                 ["thumbKey"] = new JsonObject { ["type"] = "keyword", ["index"] = false },
                 ["openingHours"] = new JsonObject { ["type"] = "keyword", ["index"] = false },
                 ["warnings"] = new JsonObject { ["type"] = "keyword", ["index"] = false },
-                ["nameEn"] = new JsonObject { ["type"] = "keyword", ["index"] = false },
+                ["nameEn"] = new JsonObject { ["type"] = "text" },
             }
         }
     };
@@ -432,7 +442,7 @@ public static class SearchQueryBuilder
     }, p.Name, p.Brand, NameEn(p));
 
     /// <summary>The English name of a Thai place shown under another (usually Thai-script) name.</summary>
-    private static string? NameEn(Place p) =>
+    public static string? NameEn(Place p) =>
         p.Country == "TH" && p.Tags.GetValueOrDefault("name:en") is { Length: > 0 } en && en != p.Name ? en : null;
 
     public static JsonObject ToDocument(CommunityPlace p, PlaceAggregates? agg = null) => WithKeys(new JsonObject

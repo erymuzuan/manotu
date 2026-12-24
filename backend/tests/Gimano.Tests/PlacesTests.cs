@@ -198,6 +198,19 @@ public class CountryResolverTests
         Assert.Null(Gimano.Core.Search.SearchQueryBuilder.ToDocument(my)["nameEn"]);
     }
 
+    [Theory]
+    [InlineData("โรงพยาบาลค่ายทหาร", "hospital", null)]                 // public military hospital: visible
+    [InlineData("ค่ายทหาร", null, "sensitive_identity")]
+    [InlineData("โรงพยาบาลเรือนจำ", "hospital", "sensitive_identity")]   // prison hospital
+    [InlineData("ทัณฑสถานโรงพยาบาล", "hospital", "sensitive_identity")]
+    [InlineData("Army Camp Hospital", "hospital", "sensitive_identity")] // Malaysian rule unchanged
+    public void Only_public_Thai_military_hospitals_skip_the_sensitive_name_rule(string name, string? amenity, string? expected)
+    {
+        var tags = new Dictionary<string, string> { ["name"] = name };
+        if (amenity is not null) tags["amenity"] = amenity;
+        Assert.Equal(expected, ImportEligibility.Exclusion(tags));
+    }
+
     [Fact]
     public void Thai_vowels_and_tones_are_kept_when_normalising()
     {

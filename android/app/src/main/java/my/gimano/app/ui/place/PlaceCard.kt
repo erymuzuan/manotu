@@ -428,6 +428,7 @@ private fun PeekHeader(sel: PlaceSel, vm: MainViewModel, reviews: my.gimano.app.
             // Very large text: one line for the name so the rating line still fits in the peek (full name in TalkBack).
             val big = LocalDensity.current.fontScale >= 1.5f
             Text(p.name, fontSize = 21.sp, fontWeight = FontWeight.Black, color = c.text, maxLines = if (big) 1 else 2, overflow = TextOverflow.Ellipsis, lineHeight = 24.sp)
+            (d?.nameEn ?: p.nameEn)?.let { Text(it, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             when {
                 priv != null -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
                     Badge(stringResource(R.string.just_for_me), c.brandMist, c.brandInk, Icons.Filled.Lock)

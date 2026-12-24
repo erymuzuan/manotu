@@ -79,7 +79,8 @@ GET /geocode/reverse?lat=&lng=
                 source: "osm"|"community", status?: "pending"|"published",
                 rating?: number, reviewCount: int, thumbnailUrl?,
                 confirmationsWeighted?: number, required?: number,
-                chainGroup?: {key, name, countNearby}, openNow?: bool, anchorDistanceM?: number}`
+                chainGroup?: {key, name, countNearby}, openNow?: bool, anchorDistanceM?: number,
+                nameEn?: string}`   // nameEn: English name of a Thai place shown under another name; omitted otherwise
 
 `openNow` is set only when the place has OSM `opening_hours` we can evaluate (Malaysia time); otherwise null.
 

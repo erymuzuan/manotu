@@ -22,7 +22,7 @@ public static partial class ImportEligibility
         if (RestrictedAreaRules.IsRestricted(t) || t.GetValueOrDefault("military") is { } m && m != "no"
             || t.GetValueOrDefault("amenity") == "shelter" && t.GetValueOrDefault("shelter_type") == "domestic_violence"
             || t.GetValueOrDefault("office") is "intelligence" or "security") return "sensitive_site";
-        if (t.GetValueOrDefault("name") is { } name && RestrictedAreaRules.HasSensitiveTerm(name)) return "sensitive_identity";
+        if (t.GetValueOrDefault("name") is { } name && RestrictedAreaRules.HasSensitiveTerm(name) && !IsThaiPublicHospital(t, name)) return "sensitive_identity";
         if (t.ContainsKey("addr:unit") || t.ContainsKey("addr:door") || t.GetValueOrDefault("place") == "house") return "private_unit";
         var business = IsBusiness(t);
         if (!business && t.GetValueOrDefault("building") is "house" or "detached" or "semidetached_house" or "terrace" or "bungalow" or "residential") return "private_dwelling";
@@ -30,6 +30,11 @@ public static partial class ImportEligibility
         if (t.GetValueOrDefault("disused") == "yes" || t.GetValueOrDefault("abandoned") == "yes" || t.GetValueOrDefault("demolished") == "yes") return "inactive";
         return null;
     }
+
+    // Thai military hospitals treat the public and carry the camp's name (owner's decision, 24 Dec 2026). Prison hospitals stay hidden.
+    private static bool IsThaiPublicHospital(IReadOnlyDictionary<string, string> t, string name) =>
+        t.GetValueOrDefault("amenity") == "hospital" && name.Contains("โรงพยาบาล", StringComparison.Ordinal)
+        && !name.Contains("เรือนจำ", StringComparison.Ordinal) && !name.Contains("ทัณฑสถาน", StringComparison.Ordinal);
 
     public static bool IncludeNamed(IReadOnlyDictionary<string, string> tags) =>
         Exclusion(tags) is null && Name(tags) is not null && !tags.ContainsKey("highway") && !tags.ContainsKey("waterway")

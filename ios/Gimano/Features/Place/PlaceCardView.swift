@@ -308,6 +308,10 @@ struct PlaceCardView: View {
                     .foregroundStyle(Color.textPrimary)
                     .lineLimit(3)
                     .accessibilityIdentifier("placeTitle")
+                if let nameEn = summary.nameEn {
+                    Text(verbatim: nameEn).font(Tokens.Font.label).foregroundStyle(Color.textMuted).lineLimit(2)
+                        .accessibilityIdentifier("placeEnglishName")
+                }
                 ratingRow
             }
             .frame(maxWidth: .infinity, alignment: .leading)

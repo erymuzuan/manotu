@@ -46,6 +46,30 @@ public sealed class PostgresIntegrationLocalityEnrichmentTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Places_near_restricted_areas_are_hidden_except_Thai_towns_and_landmarks_outside_them()
+    {
+        if (this.m_connection is null) { Assert.Skip("GIMANO_PG_TEST not set"); return; }
+        // Two 0.01 degree squares; 0.0004 degrees is about 44 m. The second one is curated.
+        await this.ExecuteAsync("""
+            CREATE TABLE restricted_areas (curated boolean NOT NULL, geom geography NOT NULL);
+            CREATE TABLE street_addresses (id text, location geography(point,4326));
+            INSERT INTO restricted_areas VALUES
+                (false, ST_GeogFromText('POLYGON((100 13,100.01 13,100.01 13.01,100 13.01,100 13))')),
+                (true, ST_GeogFromText('POLYGON((101 13,101.01 13,101.01 13.01,101 13.01,101 13))'));
+            INSERT INTO places (id,name,country,category,location,tags)
+            SELECT id,id,country,category,ST_SetSRID(ST_MakePoint(lon,13.005),4326)::geography,tags::jsonb FROM (VALUES
+                ('th-town','TH','Area',100.0104,'{}'), ('th-temple','TH','Temple',100.0104,'{"wikidata":"Q1"}'),
+                ('th-plain-temple','TH','Temple',100.0104,'{}'), ('th-office','TH','Government',100.0104,'{"wikidata":"Q2"}'),
+                ('th-inside','TH','Area',100.005,'{}'), ('th-curated','TH','Area',101.0104,'{}'),
+                ('my-town','MY','Area',100.0104,'{}'), ('my-temple','MY','Temple',100.0104,'{"wikidata":"Q3"}'),
+                ('far','TH','Other',100.02,'{}')) v(id,country,category,lon,tags);
+            """);
+        await this.ExecuteAsync(OsmImporter.HideNearRestrictedSql);
+        await using var left = new NpgsqlCommand("SELECT string_agg(id, ',' ORDER BY id) FROM places", this.m_connection);
+        Assert.Equal("far,th-temple,th-town", await left.ExecuteScalarAsync());
+    }
+
+    [Fact]
     public async Task Batches_preserve_exact_geography_for_holes_edges_multipolygons_and_dateline()
     {
         if (this.m_connection is null) { Assert.Skip("GIMANO_PG_TEST not set"); return; }

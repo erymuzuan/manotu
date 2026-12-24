@@ -27,7 +27,7 @@ public sealed class PlaceService(GimanoDbContext db, PlaceSearchIndex index, Tim
         var limit = Math.Clamp(q.Limit, 1, SearchQueryBuilder.MaxLimit);
         return SearchResults.Dedupe(hits, h => h.Name, h => (h.Lat, h.Lng), limit)
             .Select(h => new PlaceSummary(h.Id, h.Name, h.Category, h.Address, h.Lat, h.Lng, Distance(q.Lat, q.Lng, h.Lat, h.Lng), h.Brand,
-                h.Source, PublicStatus(h.Status), h.Rating, h.ReviewCount, MediaKeys.Url(h.ThumbKey), Warnings: h.Warnings)).ToList();
+                h.Source, PublicStatus(h.Status), h.Rating, h.ReviewCount, MediaKeys.Url(h.ThumbKey), Warnings: h.Warnings, NameEn: h.NameEn)).ToList();
     }
 
     /// <summary>Only pending/published are part of the public contract.</summary>
@@ -170,7 +170,7 @@ public sealed class PlaceService(GimanoDbContext db, PlaceSearchIndex index, Tim
         return new PlaceDto(p.Id, p.Name, p.Category, p.Address, p.Location.Y, p.Location.X, Distance(lat, lng, p.Location.Y, p.Location.X), p.Brand,
             p.Phone, p.Website, p.OpeningHours, p.Tags.GetValueOrDefault("manotu:closed") == "yes" ? false : OpeningHours.IsOpen(p.OpeningHours, local), p.Amenities, p.Tags, p.OsmType, p.OsmId,
             PlaceSource.Osm, null, agg?.Rating, agg?.ReviewCount ?? 0, MediaKeys.Url(agg?.ThumbKey), p.Tags.GetValueOrDefault("manotu:description"), null, 0, photos,
-            Warnings: PlaceWarnings.FromOsmTags(p.Tags));
+            Warnings: PlaceWarnings.FromOsmTags(p.Tags), NameEn: SearchQueryBuilder.NameEn(p));
     }
 
     internal static PlaceDto ToDto(CommunityPlace c, double? lat, double? lng, PlaceAggregates? agg, IReadOnlyList<PhotoDto> photos, DateTime local, string? ownerHandle = null) =>
@@ -190,7 +190,7 @@ public sealed class PlaceService(GimanoDbContext db, PlaceSearchIndex index, Tim
 
     public static PlaceSummary ToSummary(Place p, double? lat, double? lng, PlaceAggregates? agg = null) =>
         new(p.Id, p.Name, p.Category, p.Address, p.Location.Y, p.Location.X, Distance(lat, lng, p.Location.Y, p.Location.X), p.Brand,
-            PlaceSource.Osm, null, agg?.Rating, agg?.ReviewCount ?? 0, MediaKeys.Url(agg?.ThumbKey), Warnings: PlaceWarnings.FromOsmTags(p.Tags));
+            PlaceSource.Osm, null, agg?.Rating, agg?.ReviewCount ?? 0, MediaKeys.Url(agg?.ThumbKey), Warnings: PlaceWarnings.FromOsmTags(p.Tags), NameEn: SearchQueryBuilder.NameEn(p));
 
     /// <summary>The owner's tags plus what the AI check and the brand watchlist added (null when none, so the field is omitted).</summary>
     internal static IReadOnlyList<string>? WarningsOf(CommunityPlace c) => PlaceWarnings.Merge(PlaceWarnings.Split(c.OwnerWarnings), PlaceWarnings.Split(c.Warnings));
