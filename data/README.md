@@ -22,8 +22,14 @@ docker compose -f deploy/docker-compose.yml --profile tools run --rm osm-merge -
 # deploy/.env:  OSM_EXTRACT=manotu-region.osm.pbf   and   VALHALLA_TILE_URLS=     (empty)
 ```
 
-Limits today: place names are shown as mapped (usually Thai script) and are also searchable by `name:en`; Thai text isn't
-split into words by the search analyser; toll fares cover Malaysia only.
+For Thailand it also adds `motorcycle=no` to motorways and expressways that have no motorcycle tag (motorcycles are banned there,
+and Valhalla would allow them). Rebuilding needs Valhalla's old tiles removed: `deploy/PRODUCTION.md`, "Adding Thailand".
+
+Places within 100 m of a restricted area are hidden. In Thailand, towns and landmarks with a Wikidata entry stay when they are
+outside the area itself, and public military hospitals stay visible.
+
+Limits today: place names are shown as mapped (usually Thai script), with the English name (`nameEn`) next to them, and are
+searchable by both; Thai text isn't split into words by the search analyser; toll fares cover Malaysia only.
 
 The importer is idempotent: places are upserted (and ones that disappeared from OSM are deleted),
 road segments and the OpenSearch `places` index are rebuilt. Accepted place corrections are replayed

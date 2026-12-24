@@ -23,7 +23,7 @@ change to logging or proxies.
 
 | Host | Role | Notes |
 |---|---|---|
-| **172.30.30.150** (web50) | Docker host | Ubuntu 26.04, 6 vCPU, ~13 GiB free RAM, ~20 GB free on `/`. Shared with about 25 other prod containers: every service has a memory limit. Docker needs `sudo`. |
+| **172.30.30.150** (web50) | Docker host | Ubuntu 26.04, 6 vCPU, ~12 GiB available RAM and 46 GB free on `/` (24 Dec 2026). Shared with about 25 other prod containers: every service has a memory limit. Docker needs `sudo`. |
 | **172.30.30.149** | shared RabbitMQ + OpenSearch 3.0 | Provisioned per app: RabbitMQ vhost `gimano` + user; OpenSearch user `gimano` whose role only grants `gimano-*` (+ `indices:data/write/bulk`). |
 | **172.30.30.13** | IIS + ARR 3 + URL Rewrite + WebSockets | TLS termination (Let's Encrypt). `deploy/iis/gimano-api.ps1` configures it. |
 | WS556 | image build | `deploy/build-push.ps1` (PowerShell). Build here, not on WS556-SERVER (low on memory). |
@@ -93,7 +93,8 @@ Once Valhalla reports healthy (`$C ps`), remove its copy of the extract. The til
 $C exec valhalla sh -c 'ls -la /custom_files; rm -f /custom_files/*.osm.pbf'
 ```
 
-Disk budget on .150 (target < 10 GB): Valhalla tiles for MY/SG/BN take about 1.5–2 GB and Postgres about 3 GB. Media grows
+Disk budget on .150 (target < 10 GB): for MY/SG/BN, Valhalla takes about 1.4 GB and Postgres about 1 GB (24 Dec 2026). With
+Thailand (WS556 trial) they take about 3.6 GB and 2.6 GB. Media grows
 with photos. The OpenSearch index (about 0.3 GB) lives on .149. Check with `sudo docker system df -v | grep gimano`.
 
 Smoke test from the LAN: `curl http://172.30.30.150:5080/readyz` should report all 4 checks healthy.
@@ -135,6 +136,27 @@ $C pull api worker backoffice importer && $C up -d api worker backoffice # migra
 - Toll table changed (`data/tolls/my-toll-rates.csv`): `$C --profile tools run --rm importer --tolls-only`.
 - New OSM data (monthly): download the PBF, run the importer, delete the PBF. Rebuild Valhalla with
   `force_rebuild=True` once, or remove the `gimano_valhalla` volume and restart Valhalla.
+
+### Adding Thailand (not released yet: needs the owner's approval)
+
+Measured on WS556 (24 Dec 2026, 2 CPUs per service): the first import took 72 minutes and peaked at 3.1 GB; the Valhalla build took
+about 5 minutes and filled its 3 GB limit, so production allows 4 GB. Routing is down during the tile build (the API reports it as
+degraded), so pick a quiet hour. .150 may be slower than WS556.
+
+```bash
+$C build osm-merge
+df -h / && free -g                                                  # expect > 15 GB free before starting
+sed -i 's/^OSM_EXTRACT=.*//; s/^VALHALLA_TILE_URLS=.*//' deploy/.env.prod
+printf 'OSM_EXTRACT=manotu-region.osm.pbf\nVALHALLA_TILE_URLS=\n' >> deploy/.env.prod
+$C --profile tools run --rm osm-merge --valhalla                    # also adds motorcycle=no to Thai expressways
+$C --profile tools run --rm importer                                # search stays up; the index is swapped at the end
+# Valhalla reuses old tiles even when the PBF changed, so remove them (routing goes down here):
+$C stop valhalla
+$C run --rm --no-deps --entrypoint sh valhalla -c 'rm -rf /custom_files/valhalla_tiles /custom_files/valhalla_tiles.tar /custom_files/*file_hashes.txt'
+$C up -d valhalla                                                   # wait for healthy, then delete the PBFs as in section 2
+```
+
+To go back: remove the two variables, clear the tiles again, `$C up -d valhalla`, and run the importer on the MY/SG/BN extract.
 
 ### Back office and maintainer digest
 

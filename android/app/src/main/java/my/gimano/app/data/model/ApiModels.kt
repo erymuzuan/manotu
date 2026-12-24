@@ -101,8 +101,6 @@ data class Recent(
 data class PlaceSummary(
     val id: String,
     val name: String,
-    /** English name of a Thai place shown under its Thai name; null otherwise. */
-    val nameEn: String? = null,
     val category: String = "other",
     val address: String = "",
     val lat: Double,
@@ -134,6 +132,8 @@ data class PlaceSummary(
     val screening: PlaceScreening? = null,
     /** docs/content-safety.md "Place warnings": `alcohol` | `gambling` | `tobacco` (omitted by the server when empty). */
     val warnings: List<String> = emptyList(),
+    /** English name of a Thai place shown under its Thai name; null otherwise. */
+    val nameEn: String? = null,
 )
 
 /**
@@ -194,7 +194,6 @@ data class SearchSuggestion(
 data class Place(
     val id: String,
     val name: String,
-    val nameEn: String? = null,
     val category: String = "other",
     val address: String = "",
     val lat: Double,
@@ -231,6 +230,8 @@ data class Place(
     val screening: PlaceScreening? = null,
     /** docs/content-safety.md "Place warnings": `alcohol` | `gambling` | `tobacco` (omitted by the server when empty). */
     val warnings: List<String> = emptyList(),
+    /** English name of a Thai place shown under its Thai name; null otherwise. */
+    val nameEn: String? = null,
 ) {
     val isCommunity get() = source == "community"
     val isUnverified get() = isCommunity && status != "published"
