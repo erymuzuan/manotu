@@ -79,7 +79,7 @@ services:
 
   # Downloads the Geofabrik extract and builds routing tiles on first start (10–30 min), then serves on :8002.
   valhalla:
-    image: ghcr.io/valhalla/valhalla-scripted:latest
+    image: ghcr.io/valhalla/valhalla-scripted@sha256:a570b2f9affe48824841211d90993be913864be77d387d11225fb0c7b5bab8de   # same version as production
     restart: unless-stopped
     environment:
       # Set VALHALLA_TILE_URLS= (empty) to build from the merged MY/SG/BN + TH file that `osm-merge --valhalla` copies in.

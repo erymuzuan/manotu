@@ -107,7 +107,8 @@ services:
   # First start downloads the Geofabrik extract and builds tiles (~20–40 min with 2 threads). The PBF is not needed
   # afterwards (use_tiles_ignore_pbf) and can be deleted to save ~250 MB (PRODUCTION.md).
   valhalla:
-    image: ${VALHALLA_IMAGE:-ghcr.io/valhalla/valhalla-scripted:latest}
+    # Pinned (owner, 25 Dec 2026): an engine update can change routes and Khai-D's delivery fees. How to upgrade: PRODUCTION.md.
+    image: ${VALHALLA_IMAGE:-ghcr.io/valhalla/valhalla-scripted@sha256:a570b2f9affe48824841211d90993be913864be77d387d11225fb0c7b5bab8de}
     restart: unless-stopped
     logging: *logging
     environment:

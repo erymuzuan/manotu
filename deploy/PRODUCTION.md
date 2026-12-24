@@ -143,19 +143,22 @@ Measured on WS556 (24-25 Dec 2026, 2 CPUs per service): the import took 72-77 mi
 4-6 minutes and filled its 3 GB limit, so production allows 4 GB. The worker reloads the roads after an import and peaked at
 2.0 GB of its 3 GB (old and new road index together). .150 may be slower than WS556.
 
+Release the api, worker and back office first, with `$C up -d --no-deps api worker backoffice`: without `--no-deps`, Compose also
+recreates Valhalla, which would run the new engine on the old map (not tested).
+
 The new map is built in a second volume while the old one keeps serving. In the rehearsal (production's engine and an MY/SG/BN map
 to the merged map) no request failed during the build, and the switch and the switch back each stopped routing for about 1 second.
 
 ```bash
 df -h / && free -g                                                  # expect > 15 GB free before starting
 $C build osm-merge
-NEXT="OSM_EXTRACT=manotu-region.osm.pbf VALHALLA_TILE_URLS= VALHALLA_VOLUME=gimano_valhalla_th VALHALLA_IMAGE=<tested image@sha256:...>"
+NEXT="OSM_EXTRACT=manotu-region.osm.pbf VALHALLA_TILE_URLS= VALHALLA_VOLUME=gimano_valhalla_th"
 N="sudo env $NEXT docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod"
 $N --profile tools run --rm osm-merge --valhalla                    # also closes Thai expressways to motorcycles
 $N --profile tools run --rm importer                                # search stays up; the index is swapped at the end
 $N run --rm -T --no-deps -e serve_tiles=False valhalla              # builds the tiles and exits; the live engine isn't touched
 # Switch: make the settings permanent, then recreate only Valhalla.
-sudo sed -i -E '/^(OSM_EXTRACT|VALHALLA_TILE_URLS|VALHALLA_VOLUME|VALHALLA_IMAGE)=/d' deploy/.env.prod
+sudo sed -i -E '/^(OSM_EXTRACT|VALHALLA_TILE_URLS|VALHALLA_VOLUME)=/d' deploy/.env.prod
 printf '%s\n' $NEXT | sudo tee -a deploy/.env.prod > /dev/null
 $C up -d --no-deps valhalla
 ```
@@ -163,8 +166,17 @@ $C up -d --no-deps valhalla
 Check a Malaysian and a Thai route, then delete the PBFs as in section 2. Run the importer and the tile build one after the other, not
 together (memory). Keep the old volume `gimano_valhalla` (1.4 GB) until the release is accepted.
 
-To go back: remove the four variables and run `$C up -d --no-deps valhalla` (about 1 second), then run the importer on the MY/SG/BN extract.
+To go back: remove the three variables, set `VALHALLA_IMAGE` to the engine the old map was built with, and run
+`$C up -d --no-deps valhalla` (about 1 second). Then run the importer on the MY/SG/BN extract. The old engine:
+`ghcr.io/valhalla/valhalla-scripted@sha256:eaad372b8ef31e3e4592c442875aeb1375fbf5aeaa0d259b469e3b46583ab10d`.
 Monthly map updates can use the same steps with a new volume name.
+
+### Routing engine version
+
+Valhalla is pinned by digest in both compose files (owner's decision, 25 Dec 2026). To upgrade, change the digest in both files, compare
+routes on a trial, build the tiles in a new volume with the new engine and switch as above. Tell Khai-D (rx.pos) first: it plans to price
+deliveries from these distances. The digest is a nightly build with no version tag, so its publisher could remove it: don't delete the
+image from .150.
 
 ### Back office and maintainer digest
 
