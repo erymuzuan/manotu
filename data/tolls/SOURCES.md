@@ -1,6 +1,6 @@
 # Malaysian toll tariff sources
 
-All sources accessed 2026-10-23. Every fare in `my-toll-rates.csv` comes from one of these. No fare is estimated.
+Initial data accessed 2026-10-23; expanded closed-system, open-system, OSM ID, and Class 0 updates accessed 2026-12-25. Every fare in `my-toll-rates.csv` comes from one of these. No fare is estimated.
 
 ## Primary (official)
 - Lembaga Lebuhraya Malaysia (LLM) toll calculator JSON API, the backend of the "Kalkulator Tol" on https://www.llm.gov.my/
@@ -9,7 +9,9 @@ All sources accessed 2026-10-23. Every fare in `my-toll-rates.csv` comes from on
   - Exit plazas: `https://www.llm.gov.my/Calculator/getPlazaExit/{highwayId}/{entryId}`
   - Fare: `https://www.llm.gov.my/Calculator/getTollRate/{highwayId}/{entryId}/{exitId|null}` (each CSV row links to its exact call)
   - Class codes: 0 = motorcycle, 1 = car, 2/3 = lorries, 4 = taxi, 5 = bus. For Penang Bridge (id 5) the codes shift: 1 = motorcycle, 2 = car.
+  - Motorcycles (Class 0): exempt (RM0.00) on all motorcycle-permitted Malaysian tolled expressways following the 2019-01-01 abolition of the final motorcycle tolls (Penang Bridge, Second Penang Bridge, and Second Link); left blank on SMART Tunnel (E38), where motorcycles are not permitted.
 - Grand Saga (Cheras–Kajang): https://grandsaga.com.my/about-cheras-kajang-highway/ (Batu 9 tolls Kajang-bound only, Batu 11 tolls KL-bound only, both RM1.30 class 1)
+- OpenStreetMap (`barrier=toll_booth` / `highway=toll_gantry` nodes and ways): used for `plaza_osm_id`, `lat`, `lng`, and plaza naming consistency.
 
 ## Corroboration / effective dates
 - autobuzz.my, 2015-10-13: LDP RM2.10, SPRINT Damansara RM2.00 / Pantai RM2.50 / Bukit Kiara RM3.00, effective 2015-10-15. https://autobuzz.my/2015/10/highways-see-hike-toll-rates-ldp-sprint-penchala-link-included/
