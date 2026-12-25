@@ -133,15 +133,20 @@ sed -i 's/^TAG=.*/TAG=<sha>/' deploy/.env.prod
 $C pull api worker backoffice importer && $C up -d api worker backoffice # migrations run on API start; ~5 s of downtime
 ```
 
-- Toll table changed (`data/tolls/my-toll-rates.csv`): `$C --profile tools run --rm importer --tolls-only`.
+- Toll table changed (`data/tolls/my-toll-rates.csv`): `$C --profile tools run --rm --no-deps importer --tolls-only`.
 - New OSM data (monthly): download the PBF, run the importer, delete the PBF. Build the Valhalla tiles in a second volume and
   switch, as in "Adding Thailand" below; rebuilding in place stops routing for the whole build.
 
-### Adding Thailand (not released yet: needs the owner's approval)
+### Adding Thailand (live since 25 Dec 2026)
+
+Released on 25 Dec 2026 with `830a0d9` and the owner's approval. On .150 the import took 2 h 38 min, most of it in locality enrichment, and
+the tile build 10 minutes. Two public route requests, one second apart, failed during the switch (10:33 Thailand time). Both extracts must carry the same date:
+`osm-merge` stops if they differ, which happens for about half an hour each morning (about 06:45-07:15 Thailand time) while Geofabrik publishes.
+Roll back the apps with `TAG=e736ac4` and `BACKOFFICE_TAG=d0df707`; the map as described at the end of this section.
 
 Measured on WS556 (24-25 Dec 2026, 2 CPUs per service): the import took 72-77 minutes and peaked at 3.1 GB; the Valhalla build took
 4-6 minutes and filled its 3 GB limit, so production allows 4 GB. The worker reloads the roads after an import and peaked at
-2.0 GB of its 3 GB (old and new road index together). .150 may be slower than WS556.
+2.0 GB of its 3 GB (old and new road index together). .150 is slower: see above.
 
 Release the api, worker and back office first, with `$C up -d --no-deps api worker backoffice`: without `--no-deps`, Compose also
 recreates Valhalla, which would run the new engine on the old map (not tested).
@@ -155,7 +160,8 @@ $C build osm-merge
 NEXT="OSM_EXTRACT=manotu-region.osm.pbf VALHALLA_TILE_URLS= VALHALLA_VOLUME=gimano_valhalla_th"
 N="sudo env $NEXT docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod"
 $N --profile tools run --rm osm-merge --valhalla                    # also closes Thai expressways to motorcycles
-$N --profile tools run --rm importer                                # search stays up; the index is swapped at the end
+$N --profile tools run --rm --no-deps importer                      # search stays up; the index is swapped at the end.
+                                                                    # Without --no-deps, Compose may recreate the database container
 $N run --rm -T --no-deps -e serve_tiles=False valhalla              # builds the tiles and exits; the live engine isn't touched
 # Switch: make the settings permanent, then recreate only Valhalla.
 sudo sed -i -E '/^(OSM_EXTRACT|VALHALLA_TILE_URLS|VALHALLA_VOLUME)=/d' deploy/.env.prod
